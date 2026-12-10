@@ -104,7 +104,9 @@ select { width: 100%; min-height: 44px; font: inherit; color: var(--ink); backgr
 .event-note { position: relative; margin-top: 13px; padding: 12px; border-radius: 13px; background: #fff4d5; color: #263830; }
 .event-note::before { content: ""; width: 14px; height: 14px; background: inherit; position: absolute; transform: rotate(45deg); top: -6px; left: 18px; }
 .event-note p { margin: 4px 0; }
-.event-note small { display: block; }
+.market .event-note small { display: block; color: #52655d; }
+.market .chart-zero { stroke-opacity: .78; stroke-width: 1.25; stroke-dasharray: 4 3; }
+#market-return { margin: 0 0 5px; color: #d9f5aa; font-weight: 750; }
 #dismiss-event { min-height: 36px; margin-top: 6px; }
 footer { color: var(--muted); font-size: 12px; padding: 0 0 26px; }
 @media (max-width: 700px) {
@@ -123,7 +125,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 26px; }
 <main>
   <section class="intro">
     <h1>株のタイムトラベル</h1>
-    <p class="muted">元手は10万円。投資先と期間を選び、毎年1月に「買う・売る・見送る」を決めよう。</p>
+    <p class="muted">元手は50万円。投資先と期間を選び、毎年1月に「買う・売る・見送る」を決めよう。</p>
   </section>
   <form id="setup" class="card setup">
     <h2>チャレンジ設定</h2>
@@ -147,6 +149,7 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 26px; }
       <small id="market-date"></small>
       <figure class="chart">
         <figcaption id="chart-title"></figcaption>
+        <p id="market-return"></p>
         <div class="chart-frame">
           <svg class="graph" id="chart" viewBox="0 0 360 158" preserveAspectRatio="none" role="img"></svg>
           <div id="event-pins"></div>
@@ -200,12 +203,12 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 26px; }
     <div class="row">
       <h2 id="allocation-title">資産の内訳</h2>
       <div class="chart-controls" role="group" aria-label="資産グラフの表示">
-        <button id="ratio-tab" type="button" aria-pressed="true" aria-controls="ratio">比率</button>
-        <button id="trend-tab" type="button" aria-pressed="false" aria-controls="trend">推移</button>
+        <button id="trend-tab" type="button" aria-pressed="true" aria-controls="trend">推移</button>
+        <button id="ratio-tab" type="button" aria-pressed="false" aria-controls="ratio">比率</button>
       </div>
     </div>
-    <div id="ratio" class="ratio" role="img"></div>
-    <svg id="trend" class="graph" viewBox="0 0 360 158" role="img" aria-label="現金と保有株の評価額の推移（万円）" hidden></svg>
+    <div id="ratio" class="ratio" role="img" hidden></div>
+    <svg id="trend" class="graph" viewBox="0 0 360 158" role="img" aria-label="現金と保有株の評価額の推移（万円）"></svg>
     <ul class="asset-legend">
       <li class="row"><span><i class="swatch cash-color" aria-hidden="true"></i>現金</span><strong id="cash-ratio"></strong></li>
       <li class="row"><span><i class="swatch equity-color" aria-hidden="true"></i><span id="equity-label">株式</span></span><strong id="equity-ratio"></strong></li>
@@ -223,14 +226,14 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 26px; }
   <details class="card">
     <summary>ルールと価格データ</summary>
     <p>各年1月に1回だけ取引します。終了年の1月の取引後、現金と保有分の評価額を合計します。配当・税金・手数料は計算に含めません。</p>
-    <p>チャートの個別株は株式分割を調整した月初始値、投資信託は各月末の基準価額（1万口あたり）です。開始時のゲーム内価格を1単位4万円とし、その後は実際の価格の比率で換算して1万円単位に丸めます。取引価格の下限は1万円です。</p>
+    <p>チャートは開始年1月を0%とした騰落率です。個別株は株式分割を調整した月初始値、投資信託は各月末の基準価額（1万口あたり）を基に計算します。開始時のゲーム内価格を1単位4万円とし、その後は実際の価格の比率で換算して1万円単位に丸めます。取引価格の下限は1万円です。</p>
     <p id="source-note">データ出典はYahoo!ファイナンスです。銘柄ごとの収録範囲はチャレンジ設定で確認できます。</p>
   </details>
   <footer>金融経済教育セミナー用のシミュレーション</footer>
 </main>
 <script>
 "use strict";
-const initialCash = 100000;
+const initialCash = 500000;
 const instruments = {
   "0331418A": { name: "オール・カントリー", detail: "eMAXIS Slim 全世界株式（オール・カントリー）", type: "fund" },
   "03311187": { name: "S&P500", detail: "eMAXIS Slim 米国株式（S&P500）", type: "fund" },
@@ -488,19 +491,20 @@ function updateOrder(resetQuantity = false) {
   get("amount").textContent = valid ? yen(count * price) : "—";
 }
 
-const plot = { left: 34, right: 340, top: 10, bottom: 128 };
+const plot = { left: 55, right: 336, top: 10, bottom: 128 };
 const plotX = (index, count) => plot.left + index * (plot.right - plot.left) / Math.max(1, count - 1);
 
-function plotY(value, max) {
-  return plot.bottom - value / max * (plot.bottom - plot.top);
+function plotY(value, max, min = 0) {
+  return plot.bottom - (value - min) / (max - min) * (plot.bottom - plot.top);
 }
 
-function chartAxes(max) {
-  const grid = Array.from({ length: 5 }, (_, i) => {
-    const value = max * i / 4;
-    const y = plotY(value, max);
-    return '<line x1="' + plot.left + '" x2="' + plot.right + '" y1="' + y + '" y2="' + y + '"/>' +
-      '<text x="27" y="' + (y + 4) + '" text-anchor="end">' + format.format(value / 10000) + '</text>';
+function chartAxes(min, max, step, tickLabel, showBaseline = false) {
+  const grid = Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => {
+    const value = min + i * step;
+    const y = plotY(value, max, min);
+    const baseline = showBaseline && value === 0 ? ' class="chart-zero"' : '';
+    return '<line' + baseline + ' x1="' + plot.left + '" x2="' + plot.right + '" y1="' + y + '" y2="' + y + '"/>' +
+      '<text x="' + (plot.left - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + tickLabel(value) + '</text>';
   }).join("");
   const numberOfGaps = Math.min(4, periods.length - 1);
   const ticks = Array.from({ length: numberOfGaps + 1 }, (_, i) =>
@@ -550,16 +554,33 @@ function showEvent(event, button) {
   get("event-note").hidden = false;
   get("event-title").focus();
 }
+function formatPercent(value, decimals) {
+  const rounded = Number(value.toFixed(decimals));
+  return (rounded > 0 ? "+" : rounded < 0 ? "−" : "") + Math.abs(rounded).toFixed(decimals) + "%";
+}
+
+function returnAxis(returns) {
+  const low = Math.min(-1, ...returns);
+  const high = Math.max(1, ...returns);
+  const target = (high - low) / 5;
+  const scale = Math.max(1, 10 ** Math.floor(Math.log10(target)));
+  const step = ([1, 2, 5, 10].find(factor => factor * scale >= target)) * scale;
+  return { min: Math.floor(low / step) * step, max: Math.ceil(high / step) * step, step };
+}
+
 function drawMarketChart() {
   const known = marketPrices.slice(0, index * 12 + 1);
-  const max = Math.ceil(Math.max(...known) / 10000) * 10000;
-  const points = known.map((value, i) => [plotX(i, marketPrices.length), plotY(value, max)]);
+  const returns = known.map(value => (value / marketPrices[0] - 1) * 100);
+  const { min, max, step } = returnAxis(returns);
+  const points = returns.map((value, i) => [plotX(i, marketPrices.length), plotY(value, max, min)]);
   const [x, y] = points.at(-1);
+  const latest = formatPercent(returns.at(-1), 1);
   const chart = get("chart");
-  chart.innerHTML = chartAxes(max) +
+  get("market-return").textContent = "開始時から " + latest;
+  chart.innerHTML = chartAxes(min, max, step, value => formatPercent(value, 0), true) +
     '<polyline points="' + points.join(" ") + '" fill="none" stroke="#d9f5aa" stroke-width="2.5" stroke-linejoin="round"/>' +
     '<circle cx="' + x + '" cy="' + y + '" r="4" fill="#d9f5aa"/>';
-  chart.setAttribute("aria-label", instruments[selectedCode].name + "の価格推移。直近は" + yen(known.at(-1)));
+  chart.setAttribute("aria-label", instruments[selectedCode].name + "の騰落率。開始年1月を0%とし、直近は" + latest);
   const pins = get("event-pins");
   pins.replaceChildren();
   get("event-note").hidden = true;
@@ -614,7 +635,7 @@ function drawAllocation(equity) {
   const endX = cashPoints.at(-1)[0];
   const cashArea = cashPoints.concat([[endX, plot.bottom], [plot.left, plot.bottom]]);
   const stockArea = totalPoints.concat(cashPoints.slice().reverse());
-  get("trend").innerHTML = chartAxes(max) +
+  get("trend").innerHTML = chartAxes(0, max, max / 4, value => format.format(value / 10000)) +
     '<polygon fill="#2478ba" fill-opacity=".27" points="' + cashArea.join(" ") + '"/>' +
     '<polygon fill="#d34f46" fill-opacity=".27" points="' + stockArea.join(" ") + '"/>' +
     '<polyline fill="none" stroke="#2478ba" stroke-width="2" points="' + cashPoints.join(" ") + '"/>' +
@@ -673,6 +694,7 @@ function start() {
   trades = [];
   finished = false;
   order.elements.action.value = "buy";
+  showAssetTrend(true);
   render();
 }
 
@@ -701,14 +723,13 @@ setup.addEventListener("submit", event => {
   get("quantity-unit").textContent = gameUnit();
   get("share-label").textContent = fund ? "保有口数" : "保有株数";
   get("equity-label").textContent = fund ? "投資信託" : "株式";
-  get("chart-title").textContent = fund ? "実際の月末基準価額（万円・1万口あたり）" : "実際の月初始値（分割調整済み・万円）";
+  get("chart-title").textContent = fund ? "基準価額の騰落率（開始年1月＝0%）" : "株価の騰落率（開始年1月＝0%）";
   const link = document.createElement("a");
   link.href = "https://finance.yahoo.co.jp/quote/" + code + "/history?from=19900101&to=20261201&timeFrame=m";
   link.textContent = asset.detail + "の月次データ";
   get("source-note").replaceChildren("出典 Yahoo!ファイナンス ", link);
   get("game").hidden = false;
   get("setup-submit").textContent = "この設定で新しく始める";
-  showAssetTrend(false);
   start();
   get("trade-title").focus();
 });
