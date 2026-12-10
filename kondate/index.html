@@ -99,8 +99,10 @@ select { width: 100%; min-height: 44px; font: inherit; color: var(--ink); backgr
 .trade-date { margin: 18px 0 6px; }
 .chart-frame { position: relative; }
 .chart-frame .graph { height: clamp(150px, 41vw, 200px); }
-.event-pin { position: absolute; display: grid; place-items: center; transform: translate(-50%, -50%); min-height: 0; width: 32px; height: 32px; padding: 0; border: 2px solid #173d33; border-radius: 50%; background: #f9d886; color: #173d33; font-size: 17px; line-height: 1; }
-.event-pin:hover, .event-pin[aria-expanded="true"] { background: #fff1be; }
+#event-pins { display: grid; gap: 6px; margin: 8px 0 0; max-height: 150px; overflow: auto; }
+.event-pin { display: flex; align-items: center; gap: 8px; min-height: 44px; width: 100%; padding: 6px 9px; border: 1px solid #68877a; background: #254e42; color: #f0f6f1; text-align: left; font-size: 14px; }
+.event-pin:hover, .event-pin[aria-expanded="true"] { background: #335f51; }
+.event-date { color: #c4dbcd; white-space: nowrap; font-size: 12px; }
 .event-note { position: relative; margin-top: 13px; padding: 12px; border-radius: 13px; background: #fff4d5; color: #263830; }
 .event-note::before { content: ""; width: 14px; height: 14px; background: inherit; position: absolute; transform: rotate(45deg); top: -6px; left: 18px; }
 .event-note p { margin: 4px 0; }
@@ -152,9 +154,9 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 26px; }
         <p id="market-return"></p>
         <div class="chart-frame">
           <svg class="graph" id="chart" viewBox="0 0 360 158" preserveAspectRatio="none" role="img"></svg>
-          <div id="event-pins"></div>
         </div>
-        <small id="event-help">💬 マークをタップすると、値動きの背景を読めます。</small>
+        <small id="event-help"></small>
+        <div id="event-pins" aria-label="相場イベント"></div>
         <div id="event-note" class="event-note" hidden>
           <strong id="event-title" tabindex="-1"></strong>
           <p id="event-reason"></p>
@@ -226,14 +228,15 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 26px; }
   <details class="card">
     <summary>ルールと価格データ</summary>
     <p>各年1月に1回だけ取引します。終了年の1月の取引後、現金と保有分の評価額を合計します。配当・税金・手数料は計算に含めません。</p>
-    <p>チャートは開始年1月を0%とした騰落率です。個別株は株式分割を調整した月初始値、投資信託は各月末の基準価額（1万口あたり）を基に計算します。開始時のゲーム内価格を1単位4万円とし、その後は実際の価格の比率で換算して1万円単位に丸めます。取引価格の下限は1万円です。</p>
+    <p>チャートは開始年1月を0%とした騰落率です。個別株は株式分割を調整した月初始値、投資信託は各月末の基準価額（1万口あたり）を基に計算します。取引には各年1月の同じデータを使います。個別株は分割調整後の1株単位、投資信託は1万口単位で取引します。前年のデータがある場合は、前年の値動きも表示します。</p>
     <p id="source-note">データ出典はYahoo!ファイナンスです。銘柄ごとの収録範囲はチャレンジ設定で確認できます。</p>
   </details>
   <footer>金融経済教育セミナー用のシミュレーション</footer>
 </main>
 <script>
 "use strict";
-const initialCash = 500000;
+// 価格・残高の計算は整数の銭単位で行う。
+const initialCash = 50000000;
 const instruments = {
   "0331418A": { name: "オール・カントリー", detail: "eMAXIS Slim 全世界株式（オール・カントリー）", type: "fund" },
   "03311187": { name: "S&P500", detail: "eMAXIS Slim 米国株式（S&P500）", type: "fund" },
@@ -414,7 +417,7 @@ const marketEvents = [
 const labels = { buy: "購入", sell: "売却", hold: "見送り" };
 const get = id => document.getElementById(id);
 const format = new Intl.NumberFormat("ja-JP");
-const yen = value => format.format(value) + "円";
+const yen = value => format.format(value / 100) + "円";
 const order = get("order");
 const quantity = get("quantity");
 const category = get("category");
@@ -422,7 +425,7 @@ const instrument = get("instrument");
 const startYear = get("start-year");
 const endYear = get("end-year");
 const setup = get("setup");
-let selectedCode, periods, marketPrices, events, activePin;
+let selectedCode, periods, marketPrices, chartFirstMonth, previewMonths, events, activePin;
 let index, cash, shares, trades, finished;
 
 function yearOptions(select, min, value) {
@@ -462,7 +465,7 @@ startYear.addEventListener("change", updateSelection);
 updateSelection();
 
 function gameUnit() {
-  return instruments[selectedCode].type === "fund" ? "口" : "株";
+  return instruments[selectedCode].type === "fund" ? "万口" : "株";
 }
 
 function updateOrder(resetQuantity = false) {
@@ -499,20 +502,37 @@ function plotY(value, max, min = 0) {
 }
 
 function chartAxes(min, max, step, tickLabel, showBaseline = false) {
-  const grid = Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => {
+  return Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => {
     const value = min + i * step;
     const y = plotY(value, max, min);
     const baseline = showBaseline && value === 0 ? ' class="chart-zero"' : '';
     return '<line' + baseline + ' x1="' + plot.left + '" x2="' + plot.right + '" y1="' + y + '" y2="' + y + '"/>' +
       '<text x="' + (plot.left - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + tickLabel(value) + '</text>';
   }).join("");
-  const numberOfGaps = Math.min(4, periods.length - 1);
-  const ticks = Array.from({ length: numberOfGaps + 1 }, (_, i) =>
-    Math.round(i * (periods.length - 1) / Math.max(1, numberOfGaps))
-  );
-  return grid + ticks.map(i =>
-    '<text x="' + plotX(i, periods.length) + '" y="150" text-anchor="middle">' + periods[i].year + '</text>'
+}
+
+function yearAxis(ticks, count) {
+  return ticks.map(({ index, label }) =>
+    '<text x="' + plotX(index, count) + '" y="150" text-anchor="middle">' + label + '</text>'
   ).join("");
+}
+
+function assetYears() {
+  const gaps = Math.min(4, periods.length - 1);
+  return Array.from({ length: gaps + 1 }, (_, i) => {
+    const index = Math.round(i * (periods.length - 1) / Math.max(1, gaps));
+    return { index, label: periods[index].year };
+  });
+}
+
+function marketYears(count) {
+  const end = chartFirstMonth + count - 1;
+  const all = [{ index: 0, label: Math.floor(chartFirstMonth / 12) }];
+  for (let date = Math.ceil((chartFirstMonth + 1) / 12) * 12; date <= end; date += 12) {
+    all.push({ index: date - chartFirstMonth, label: date / 12 });
+  }
+  const gaps = Math.min(4, all.length - 1);
+  return Array.from({ length: gaps + 1 }, (_, i) => all[Math.round(i * (all.length - 1) / Math.max(1, gaps))]);
 }
 
 function findEvents(firstMonth) {
@@ -538,16 +558,17 @@ function findEvents(firstMonth) {
   }
   return Array.from(marked.values()).sort((a, b) => a.at - b.at);
 }
+function monthText(offset) {
+  const date = chartFirstMonth + offset;
+  return Math.floor(date / 12) + "年" + (date % 12 + 1) + "月";
+}
+
 function showEvent(event, button) {
   if (activePin) activePin.setAttribute("aria-expanded", "false");
   activePin = button;
   button.setAttribute("aria-expanded", "true");
   get("event-title").textContent = event.title;
   get("event-reason").textContent = event.reason;
-  const monthText = offset => {
-    const date = periods[0].year * 12 + offset;
-    return Math.floor(date / 12) + "年" + (date % 12 + 1) + "月";
-  };
   const movement = event.change >= 0 ? "上昇" : "下落";
   get("event-move").textContent = monthText(event.from) + "〜" + monthText(event.at) +
     "　" + Math.abs(event.change).toFixed(1) + "% " + movement;
@@ -569,36 +590,35 @@ function returnAxis(returns) {
 }
 
 function drawMarketChart() {
-  const known = marketPrices.slice(0, index * 12 + 1);
-  const returns = known.map(value => (value / marketPrices[0] - 1) * 100);
+  const known = marketPrices.slice(0, previewMonths + index * 12 + 1);
+  const returns = known.map(value => (value / marketPrices[previewMonths] - 1) * 100);
   const { min, max, step } = returnAxis(returns);
-  const points = returns.map((value, i) => [plotX(i, marketPrices.length), plotY(value, max, min)]);
+  const points = returns.map((value, i) => [plotX(i, known.length), plotY(value, max, min)]);
   const [x, y] = points.at(-1);
   const latest = formatPercent(returns.at(-1), 1);
   const chart = get("chart");
   get("market-return").textContent = "開始時から " + latest;
   chart.innerHTML = chartAxes(min, max, step, value => formatPercent(value, 0), true) +
+    yearAxis(marketYears(known.length), known.length) +
     '<polyline points="' + points.join(" ") + '" fill="none" stroke="#d9f5aa" stroke-width="2.5" stroke-linejoin="round"/>' +
     '<circle cx="' + x + '" cy="' + y + '" r="4" fill="#d9f5aa"/>';
-  chart.setAttribute("aria-label", instruments[selectedCode].name + "の騰落率。開始年1月を0%とし、直近は" + latest);
+  chart.setAttribute("aria-label", instruments[selectedCode].name + "の騰落率。" +
+    monthText(0) + "〜" + monthText(known.length - 1) + "。開始年1月を0%とし、直近は" + latest);
   const pins = get("event-pins");
   pins.replaceChildren();
   get("event-note").hidden = true;
   activePin = null;
-  let previousX = -100;
-  let tier = 0;
-  for (const event of events) {
-    if (event.reveal >= known.length) continue;
-    const [px, py] = points[event.at];
-    tier = px - previousX < 38 ? (tier + 1) % 3 : 0;
-    previousX = px;
-    const markerY = Math.max(17, Math.min(124, py - 15 + tier * 29));
+  const visibleEvents = events.filter(event => event.reveal < known.length);
+  get("event-help").textContent = visibleEvents.length ?
+    "💬 相場イベントを選ぶと、値動きの背景を読めます。" : "この期間に表示できる相場イベントはありません。";
+  for (const event of visibleEvents) {
     const pin = document.createElement("button");
     pin.className = "event-pin";
     pin.type = "button";
-    pin.textContent = "💬";
-    pin.style.left = px / 360 * 100 + "%";
-    pin.style.top = markerY / 158 * 100 + "%";
+    const date = document.createElement("span");
+    date.className = "event-date";
+    date.textContent = monthText(event.at);
+    pin.append(date, "💬 " + event.title);
     pin.setAttribute("aria-label", event.title + "の背景を読む");
     pin.setAttribute("aria-controls", "event-note");
     pin.setAttribute("aria-expanded", "false");
@@ -606,6 +626,7 @@ function drawMarketChart() {
     pins.append(pin);
   }
 }
+
 get("dismiss-event").addEventListener("click", () => {
   get("event-note").hidden = true;
   activePin?.setAttribute("aria-expanded", "false");
@@ -626,7 +647,7 @@ function drawAllocation(equity) {
   const balances = trades.map(trade => ({ cash: trade.cash, equity: trade.equity }));
   if (!finished) balances.push({ cash, equity });
   const peak = Math.max(initialCash, ...balances.map(balance => balance.cash + balance.equity));
-  const max = Math.ceil(peak / 40000) * 40000;
+  const max = Math.ceil(peak / 4000000) * 4000000;
   const shape = valueFor => balances.map((balance, i) =>
     [plotX(i, periods.length), plotY(valueFor(balance), max)]
   );
@@ -635,7 +656,8 @@ function drawAllocation(equity) {
   const endX = cashPoints.at(-1)[0];
   const cashArea = cashPoints.concat([[endX, plot.bottom], [plot.left, plot.bottom]]);
   const stockArea = totalPoints.concat(cashPoints.slice().reverse());
-  get("trend").innerHTML = chartAxes(0, max, max / 4, value => format.format(value / 10000)) +
+  get("trend").innerHTML = chartAxes(0, max, max / 4, value => format.format(value / 1000000)) +
+    yearAxis(assetYears(), periods.length) +
     '<polygon fill="#2478ba" fill-opacity=".27" points="' + cashArea.join(" ") + '"/>' +
     '<polygon fill="#d34f46" fill-opacity=".27" points="' + stockArea.join(" ") + '"/>' +
     '<polyline fill="none" stroke="#2478ba" stroke-width="2" points="' + cashPoints.join(" ") + '"/>' +
@@ -658,7 +680,7 @@ function render() {
   ).join("");
   drawMarketChart();
   get("price").textContent = yen(price);
-  get("market-date").textContent = year + "年1月のゲーム内価格（実データ " + yen(periods[index].opening) + "）";
+  get("market-date").textContent = year + "年1月の" + (gameUnit() === "株" ? "月初始値（株式分割調整後）" : "月末の基準価額");
   drawAllocation(equity);
   get("trade-title").textContent = year + "年1月の取引";
   get("submit").textContent = index === periods.length - 1 ? "確定して結果を見る →" : "確定して次の年へ →";
@@ -707,21 +729,21 @@ setup.addEventListener("submit", event => {
   selectedCode = code;
   const asset = instruments[code];
   const source = marketData[code];
-  const offset = first * 12 - source.first;
-  marketPrices = source.values.slice(offset, offset + (last - first) * 12 + 1);
-  const base = marketPrices[0];
-  periods = Array.from({ length: last - first + 1 }, (_, i) => {
-    const opening = marketPrices[i * 12];
-    return { year: first + i, opening, price: Math.max(1, Math.round(opening / base * 4)) * 10000 };
-  });
-  events = findEvents(first * 12);
+  chartFirstMonth = Math.max(source.first, (first - 1) * 12);
+  previewMonths = first * 12 - chartFirstMonth;
+  marketPrices = source.values.slice(chartFirstMonth - source.first, last * 12 - source.first + 1);
+  periods = Array.from({ length: last - first + 1 }, (_, i) => ({
+    year: first + i,
+    price: Math.round(marketPrices[previewMonths + i * 12] * 100)
+  }));
+  events = findEvents(chartFirstMonth);
   const fund = asset.type === "fund";
   get("company").textContent = asset.name;
   get("company").nextElementSibling.textContent = fund ? "投資信託" : "個別株";
-  get("trade-denomination").textContent = " / ゲーム内1" + gameUnit();
-  get("quantity-label").textContent = fund ? "口数" : "株数";
+  get("trade-denomination").textContent = " / 1" + gameUnit();
+  get("quantity-label").textContent = fund ? "口数（1万口単位）" : "株数";
   get("quantity-unit").textContent = gameUnit();
-  get("share-label").textContent = fund ? "保有口数" : "保有株数";
+  get("share-label").textContent = fund ? "保有口数（万口）" : "保有株数";
   get("equity-label").textContent = fund ? "投資信託" : "株式";
   get("chart-title").textContent = fund ? "基準価額の騰落率（開始年1月＝0%）" : "株価の騰落率（開始年1月＝0%）";
   const link = document.createElement("a");
