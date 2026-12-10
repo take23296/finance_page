@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f4ef">
+<title>株のタイムトラベル｜任天堂の株式投資ゲーム</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #f5f4ef;
+  --ink: #172e29;
+  --muted: #52655d;
+  --line: #dce4dc;
+  --green: #17473b;
+  --mint: #d9f5aa;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.65 system-ui, sans-serif; }
+[hidden] { display: none !important; }
+main, header > div { width: min(1080px, calc(100% - 40px)); margin: auto; }
+header { border-bottom: 1px solid var(--line); }
+header > div { min-height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; }
+.mark { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; background: var(--green); color: var(--mint); font-size: 22px; }
+.intro { padding: 36px 0 24px; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(30px, 6vw, 52px); line-height: 1.17; letter-spacing: -.035em; margin-bottom: 10px; }
+h2 { font-size: 20px; }
+.muted, small { color: var(--muted); }
+.years { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding: 0; margin: 0 0 18px; list-style: none; }
+.years li { border: 1px solid var(--line); border-radius: 9px; text-align: center; padding: 7px 3px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.years [aria-current] { background: var(--mint); color: var(--ink); border-color: #a8c982; }
+.years .past { background: #e6ede6; }
+.grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 19px; padding: 23px; }
+.market { background: #173d33; color: #fff; border-color: transparent; }
+.market small { color: #c3d9ce; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tag { border: 1px solid #65877a; border-radius: 30px; padding: 3px 10px; font-size: 12px; white-space: nowrap; }
+.price { font-size: 48px; line-height: 1.15; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 12px; }
+.price small { font-size: 15px; font-weight: 600; }
+.chart { margin: 19px 0 0; }
+.chart figcaption { font-size: 13px; color: #deebe4; }
+.chart-grid { height: 144px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), #ffffff24 calc(25% - 1px) 25%); }
+.column { display: grid; grid-template-rows: minmax(0, 1fr) 25px; align-items: end; text-align: center; }
+.bar { width: 58%; justify-self: center; background: #87ae9a; border-radius: 6px 6px 0 0; position: relative; }
+.bar.current { background: var(--mint); }
+.bar b { position: absolute; inset: 3px 0 auto; font-size: 12px; color: #14372d; }
+.year-label { height: 25px; font-size: 11px; background: #173d33; color: #d8e6de; }
+fieldset { border: 0; padding: 0; margin: 14px 0; }
+legend { padding: 0; margin-bottom: 6px; font-size: 13px; }
+.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.choices label { position: relative; }
+.choices input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.choices span, button { min-height: 44px; border-radius: 9px; font: inherit; font-weight: 750; }
+.choices span { display: grid; place-items: center; border: 1px solid var(--line); background: var(--paper); }
+.choices input:checked + span { background: #e1f1d4; border-color: #7b9c6c; }
+.choices input:disabled + span { opacity: .55; }
+.choices input:focus-visible + span, button:focus-visible, summary:focus-visible, #result-title:focus-visible { outline: 3px solid #678f35; outline-offset: 3px; }
+#quantity { width: 100%; accent-color: var(--green); margin: 5px 0 0; height: 32px; }
+.receipt { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 7px; font-size: 13px; }
+button { background: var(--green); color: #fff; border: 0; cursor: pointer; padding: 9px 14px; }
+button:hover { background: #22604e; }
+#submit { width: 100%; margin-top: 12px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0; }
+.stat { padding: 13px 16px; }
+.stat:first-child { background: #e7efdf; }
+.stat strong { display: block; font-size: clamp(19px, 3vw, 26px); font-variant-numeric: tabular-nums; }
+.history { margin: 16px 0; }
+table { width: 100%; border-collapse: collapse; margin-top: 10px; text-align: left; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 4px; border-bottom: 1px solid var(--line); }
+th { font-size: 12px; color: var(--muted); }
+details { margin: 0 0 26px; }
+summary { cursor: pointer; font-weight: 750; }
+details p { margin-top: 8px; }
+.result-value { font-size: 32px; font-weight: 800; margin-top: 12px; }
+#restart { margin-top: 14px; }
+footer { color: var(--muted); font-size: 12px; padding: 0 0 26px; }
+@media (max-width: 700px) {
+  main, header > div { width: calc(100% - 28px); }
+  .grid { grid-template-columns: 1fr; }
+  .stats { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .card { padding: 16px; }
+  .intro { padding-top: 26px; }
+  .chart-grid { height: 115px; }
+}
+</style>
+</head>
+<body>
+<header><div><div class="brand"><span class="mark" aria-hidden="true">↗</span> 株式投資シミュレーター</div><small>2018–2022</small></div></header>
+<main>
+  <section class="intro">
+    <h1>株のタイムトラベル</h1>
+    <p class="muted">元手は10万円。毎年1月、任天堂の株を買う・売る・見送る。5年分の判断で、資産はどう変わる？</p>
+  </section>
+  <ol class="years" id="years" aria-label="取引年"></ol>
+  <div class="grid">
+    <section class="card market" aria-labelledby="company">
+      <div class="row"><h2 id="company">任天堂</h2><span class="tag">東証 7974</span></div>
+      <p class="price"><span id="price"></span><small> / 株</small></p>
+      <small id="market-date"></small>
+      <figure class="chart">
+        <figcaption>これまでの株価（万円）</figcaption>
+        <div class="chart-grid" id="chart"></div>
+      </figure>
+    </section>
+    <section class="card" id="trade" aria-labelledby="trade-title">
+      <h2 id="trade-title" tabindex="-1"></h2>
+      <form id="order">
+        <fieldset>
+          <legend>今月どうする？</legend>
+          <div class="choices">
+            <label><input type="radio" name="action" value="buy" checked><span>買う</span></label>
+            <label><input type="radio" name="action" value="sell"><span>売る</span></label>
+            <label><input type="radio" name="action" value="hold"><span>見送る</span></label>
+          </div>
+        </fieldset>
+        <div id="quantity-group">
+          <div class="row"><label for="quantity">取引する株数</label><output id="quantity-value" for="quantity"></output></div>
+          <input id="quantity" type="range" min="1" max="2" value="1" step="1">
+          <small id="limit"></small>
+        </div>
+        <div class="receipt row"><span id="amount-label"></span><strong id="amount"></strong></div>
+        <button id="submit" type="submit"></button>
+      </form>
+    </section>
+    <section class="card" id="result" hidden aria-labelledby="result-title">
+      <h2 id="result-title" tabindex="-1">取引終了</h2>
+      <p class="result-value" id="outcome"></p>
+      <p id="comparison"></p>
+      <p class="muted">どの年の判断が結果に影響したか、株価と取引履歴を見比べてみよう。</p>
+      <button id="restart" type="button">もう一度遊ぶ</button>
+    </section>
+  </div>
+  <section class="stats" aria-label="資産の内訳">
+    <div class="card stat"><small>総資産</small><strong id="assets"></strong></div>
+    <div class="card stat"><small>現金</small><strong id="cash"></strong></div>
+    <div class="card stat"><small>保有株数</small><strong id="shares"></strong></div>
+    <div class="card stat"><small>保有株の評価額</small><strong id="equity"></strong></div>
+  </section>
+  <section class="card history" aria-labelledby="history-title">
+    <h2 id="history-title">取引履歴</h2>
+    <p class="muted" id="empty">確定した取引がここに表示されます。</p>
+    <table id="history" hidden>
+      <thead><tr><th scope="col">年月</th><th scope="col">判断</th><th scope="col">株価</th><th scope="col">取引後の現金</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+  <details class="card">
+    <summary>ルールと株価について</summary>
+    <p>各年の1月に、買う・売る・見送るのいずれかを一度だけ確定できます。総資産は現金と保有株の評価額（株価 × 株数）の合計です。</p>
+    <p>各年1月の価格は教材用の概算値です。1万円刻みで、ゲームでは1株ずつ売買できます。配当・税金・手数料は計算に含めません。最終結果は2022年1月の価格で保有株を評価します。</p>
+  </details>
+  <footer>金融経済教育セミナー用のシミュレーション</footer>
+</main>
+<script>
+"use strict";
+const initialCash = 100000;
+const periods = [
+  { year: 2018, price: 40000 },
+  { year: 2019, price: 30000 },
+  { year: 2020, price: 40000 },
+  { year: 2021, price: 70000 },
+  { year: 2022, price: 50000 }
+];
+const labels = { buy: "購入", sell: "売却", hold: "見送り" };
+const get = id => document.getElementById(id);
+const format = new Intl.NumberFormat("ja-JP");
+const yen = value => format.format(value) + "円";
+const order = get("order");
+const quantity = get("quantity");
+let index, cash, shares, trades, finished;
+
+function updateOrder(resetQuantity = false) {
+  const { price } = periods[index];
+  const maxBuy = Math.floor(cash / price);
+  order.elements.action[0].disabled = maxBuy === 0;
+  order.elements.action[1].disabled = shares === 0;
+  if (order.elements.action.value === "buy" && !maxBuy ||
+      order.elements.action.value === "sell" && !shares) {
+    order.elements.action.value = "hold";
+  }
+  const action = order.elements.action.value;
+  const max = action === "buy" ? maxBuy : shares;
+  const hold = action === "hold";
+  get("quantity-group").hidden = hold;
+  quantity.disabled = hold;
+  quantity.max = Math.max(1, max);
+  if (resetQuantity) quantity.value = 1;
+  const count = hold ? 0 : Number(quantity.value);
+  get("quantity-value").textContent = count + "株";
+  get("limit").textContent = "最大 " + max + "株";
+  get("amount-label").textContent = { buy: "支払う金額", sell: "受け取る金額", hold: "取引金額" }[action];
+  get("amount").textContent = yen(count * price);
+}
+
+function render() {
+  const { year, price } = periods[index];
+  const equity = shares * price;
+  get("years").innerHTML = periods.map(({ year }, i) =>
+    '<li ' + (i === index ? 'aria-current="step"' : i < index ? 'class="past"' : '') + '>' + year + '</li>'
+  ).join("");
+  get("chart").innerHTML = periods.map(({ year, price }, i) => {
+    const known = i <= index;
+    return '<div class="column">' +
+      (known ? '<div class="bar ' + (i === index ? 'current' : '') + '" style="height:' + price / 800 + '%"><b>' +
+        price / 10000 + '</b></div>' : '<div aria-label="未公開"></div>') +
+      '<span class="year-label">' + year + '</span></div>';
+  }).join("");
+  get("price").textContent = yen(price);
+  get("market-date").textContent = year + "年1月のゲーム内株価";
+  get("trade-title").textContent = year + "年1月の取引";
+  get("submit").textContent = index === periods.length - 1 ? "確定して結果を見る →" : "確定して次の年へ →";
+  get("assets").textContent = yen(cash + equity);
+  get("cash").textContent = yen(cash);
+  get("shares").textContent = shares + "株";
+  get("equity").textContent = yen(equity);
+  get("empty").hidden = trades.length > 0;
+  get("history").hidden = trades.length === 0;
+  get("history").tBodies[0].innerHTML = trades.map(trade =>
+    '<tr><td>' + trade.year + '年1月</td><td>' + labels[trade.action] +
+    (trade.count ? ' ' + trade.count + '株' : '') + '</td><td>' + yen(trade.price) +
+    '</td><td>' + yen(trade.cash) + '</td></tr>'
+  ).join("");
+  get("trade").hidden = finished;
+  get("result").hidden = !finished;
+  if (finished) {
+    const total = cash + equity;
+    const gain = total - initialCash;
+    const sign = gain > 0 ? "＋" : gain < 0 ? "−" : "";
+    get("outcome").textContent = yen(total);
+    get("comparison").textContent = "元手との差 " + sign + yen(Math.abs(gain)) +
+      "（" + sign + Math.abs(gain / initialCash * 100).toFixed(0) + "%）";
+  } else {
+    updateOrder(true);
+  }
+}
+
+function start() {
+  index = 0;
+  cash = initialCash;
+  shares = 0;
+  trades = [];
+  finished = false;
+  order.elements.action.value = "buy";
+  render();
+}
+
+order.addEventListener("change", event => {
+  if (event.target.name === "action") updateOrder(true);
+});
+quantity.addEventListener("input", () => updateOrder());
+order.addEventListener("submit", event => {
+  event.preventDefault();
+  if (finished) return;
+  const { year, price } = periods[index];
+  const action = order.elements.action.value;
+  const count = action === "hold" ? 0 : Number(quantity.value);
+  const change = action === "buy" ? count : -count;
+  if (!Object.hasOwn(labels, action) || !Number.isInteger(count) ||
+      (action !== "hold" && count < 1) || cash - change * price < 0 || shares + change < 0) return;
+  cash -= change * price;
+  shares += change;
+  trades.push({ year, price, action, count, cash });
+  finished = index === periods.length - 1;
+  if (!finished) {
+    index++;
+    order.elements.action.value = "hold";
+  }
+  render();
+  get(finished ? "result-title" : "trade-title").focus();
+});
+get("restart").addEventListener("click", () => {
+  start();
+  get("trade-title").focus();
+});
+start();
+</script>
+</body>
+</html>
