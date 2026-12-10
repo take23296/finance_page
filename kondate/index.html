@@ -68,11 +68,22 @@ legend { padding: 0; margin-bottom: 6px; font-size: 13px; }
 .choices input:checked + span { background: #e1f1d4; border-color: #7b9c6c; }
 .choices input:disabled + span { opacity: .55; }
 .choices input:focus-visible + span, button:focus-visible, summary:focus-visible, #result-title:focus-visible { outline: 3px solid #678f35; outline-offset: 3px; }
-#quantity { width: min(9rem, 100%); min-height: 44px; margin: 5px 0; border: 1px solid #93a69c; border-radius: 8px; padding: 6px 10px; font: inherit; }
-#quantity[aria-invalid="true"] { border-color: #ad322a; }
+#quantity, #budget { width: min(9rem, 100%); min-height: 44px; margin: 5px 0; border: 1px solid #93a69c; border-radius: 8px; padding: 6px 10px; font: inherit; }
+#quantity[aria-invalid="true"], #budget[aria-invalid="true"] { border-color: #ad322a; }
 #quantity-error { display: block; color: #ad322a; }
 #submit:disabled { opacity: .55; cursor: default; }
-.receipt { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 7px; font-size: 13px; }
+.order-review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: start; gap: 10px; }
+.quantity-line { display: flex; align-items: center; gap: 5px; }
+#quantity, #budget { min-width: 0; }
+#quantity-unit { white-space: nowrap; }
+#buy-method-group { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 14px; }
+#buy-method { width: auto; max-width: 100%; }
+#budget-quantity { display: block; font-weight: 750; }
+.receipt { display: grid; gap: 2px; padding: 8px; margin: 0; border: 1px solid var(--line); border-radius: 9px; background: #f2f6ee; font-size: 13px; }
+.receipt .row { flex-wrap: wrap; gap: 0 7px; }
+.receipt dd { margin: 0 0 0 auto; font-weight: 750; font-variant-numeric: tabular-nums; }
+.receipt .balance { border-top: 1px solid var(--line); padding-top: 4px; }
+.order-review:has(#quantity-group[hidden]) .receipt { grid-column: 1 / -1; }
 button { background: var(--green); color: #fff; border: 0; cursor: pointer; padding: 9px 14px; }
 button:hover { background: #22604e; }
 #submit { width: 100%; margin-top: 12px; }
@@ -87,7 +98,12 @@ th { font-size: 12px; color: var(--muted); }
 details { margin: 0 0 26px; }
 summary { cursor: pointer; font-weight: 750; }
 details p { margin-top: 8px; }
-.result-value { font-size: 32px; font-weight: 800; margin-top: 12px; }
+.result-total { margin-top: 12px; font-weight: 700; }
+.profit { margin: 12px 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #f4f7f3; }
+.profit-label { font-weight: 750; }
+.profit-value { font-size: clamp(24px, 5.5vw, 42px); font-weight: 850; font-variant-numeric: tabular-nums; line-height: 1.22; overflow-wrap: anywhere; }
+.profit-value[data-direction="gain"] { color: #00539e; }
+.profit-value[data-direction="loss"] { color: #a51d26; }
 #restart { margin-top: 14px; }
 .setup { margin: 0 0 18px; }
 .settings-grid { display: grid; grid-template-columns: 1.5fr 1.75fr 1fr 1fr; gap: 10px; margin: 12px 0; }
@@ -99,12 +115,17 @@ select { width: 100%; min-height: 44px; font: inherit; color: var(--ink); backgr
 .trade-date { margin: 18px 0 6px; }
 .chart-frame { position: relative; }
 .chart-frame .graph { height: clamp(150px, 41vw, 200px); }
-#event-pins { display: grid; gap: 6px; margin: 8px 0 0; max-height: 150px; overflow: auto; }
-.event-pin { display: flex; align-items: center; gap: 8px; min-height: 44px; width: 100%; padding: 6px 9px; border: 1px solid #68877a; background: #254e42; color: #f0f6f1; text-align: left; font-size: 14px; }
-.event-pin:hover, .event-pin[aria-expanded="true"] { background: #335f51; }
-.event-date { color: #c4dbcd; white-space: nowrap; font-size: 12px; }
-.event-note { position: relative; margin-top: 13px; padding: 12px; border-radius: 13px; background: #fff4d5; color: #263830; }
-.event-note::before { content: ""; width: 14px; height: 14px; background: inherit; position: absolute; transform: rotate(45deg); top: -6px; left: 18px; }
+#chart-title { scroll-margin-top: 54px; }
+#event-pins { position: relative; height: 28px; }
+.event-pin { position: absolute; top: 0; display: grid; place-items: center; transform: translateX(-50%); min-height: 0; width: var(--pin-width, 26px); height: 28px; padding: 0; border: 0; background: transparent; color: #fff; font-size: 14px; line-height: 1; }
+.event-pin:hover, .event-pin[aria-expanded="true"] { background: transparent; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #a9d7ff; }
+.event-rise { color: #a51d26; }
+.event-fall { color: #00539e; }
+.event-rate { display: block; margin: 3px 0 5px; font-size: clamp(20px, 4vw, 25px); font-variant-numeric: tabular-nums; }
+#event-highlight { stroke: #77c5ff; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; fill: none; }
+#event-highlight[data-direction="fall"] { stroke: #ff8189; stroke-dasharray: 5 4; }
+.event-note { position: relative; margin-top: 13px; padding: 12px; border-radius: 13px; background: rgba(255, 244, 213, .87); color: #172e29; }
+.event-note::before { content: ""; position: absolute; top: -9px; left: clamp(9px, var(--event-position, 20%), calc(100% - 9px)); transform: translateX(-50%); border-right: 9px solid transparent; border-left: 9px solid transparent; border-bottom: 9px solid rgba(255, 244, 213, .87); }
 .event-note p { margin: 4px 0; }
 .market .event-note small { display: block; color: #52655d; }
 .market .chart-zero { stroke-opacity: .78; stroke-width: 1.25; stroke-dasharray: 4 3; }
@@ -150,15 +171,16 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 26px; }
       <p class="price"><span id="price"></span><small id="trade-denomination"></small></p>
       <small id="market-date"></small>
       <figure class="chart">
-        <figcaption id="chart-title"></figcaption>
+        <figcaption id="chart-title" tabindex="-1"></figcaption>
         <p id="market-return"></p>
         <div class="chart-frame">
           <svg class="graph" id="chart" viewBox="0 0 360 158" preserveAspectRatio="none" role="img"></svg>
         </div>
-        <small id="event-help"></small>
         <div id="event-pins" aria-label="相場イベント"></div>
+        <small id="event-help"></small>
         <div id="event-note" class="event-note" hidden>
           <strong id="event-title" tabindex="-1"></strong>
+          <strong id="event-rate" class="event-rate"></strong>
           <p id="event-reason"></p>
           <small id="event-move"></small>
           <small>値動きには複数の要因があります。</small>
@@ -177,20 +199,44 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 26px; }
             <label><input type="radio" name="action" value="hold"><span>見送る</span></label>
           </div>
         </fieldset>
-        <div id="quantity-group">
-          <label for="quantity">取引する<span id="quantity-label">株数</span></label>
-          <div><input id="quantity" type="number" inputmode="numeric" min="1" step="1" required aria-describedby="limit quantity-error"> <span id="quantity-unit">株</span></div>
-          <small id="limit"></small>
-          <small id="quantity-error" aria-live="polite"></small>
+        <div id="buy-method-group">
+          <label for="buy-method">購入方法</label>
+          <select id="buy-method">
+            <option value="quantity">株数・口数で指定</option>
+            <option value="budget">購入額で指定</option>
+          </select>
         </div>
-        <div class="receipt row"><span id="amount-label"></span><strong id="amount"></strong></div>
+        <div class="order-review">
+          <div id="quantity-group">
+            <div id="quantity-entry">
+              <label for="quantity">取引する<span id="quantity-label">株数</span></label>
+              <div class="quantity-line"><input id="quantity" type="number" inputmode="numeric" min="1" step="1" required aria-describedby="limit quantity-error"> <span id="quantity-unit">株</span></div>
+              <small id="limit"></small>
+            </div>
+            <div id="budget-entry" hidden>
+              <label for="budget">購入予算</label>
+              <div class="quantity-line"><input id="budget" type="number" inputmode="decimal" step="0.01" required disabled aria-describedby="budget-quantity quantity-error"> 円</div>
+              <output id="budget-quantity" for="budget"></output>
+            </div>
+            <small id="quantity-error" aria-live="polite"></small>
+          </div>
+          <dl class="receipt" aria-label="取引前後の手元資金" aria-live="polite" aria-atomic="true">
+            <div class="row"><dt>手元資金</dt><dd id="available-cash"></dd></div>
+            <div class="row"><dt id="amount-label"></dt><dd id="amount"></dd></div>
+            <div class="row balance"><dt id="balance-label"></dt><dd id="cash-after"></dd></div>
+          </dl>
+        </div>
         <button id="submit" type="submit"></button>
       </form>
     </section>
     <section class="card" id="result" hidden aria-labelledby="result-title">
       <h2 id="result-title" tabindex="-1">取引終了</h2>
-      <p class="result-value" id="outcome"></p>
-      <p id="comparison"></p>
+      <div class="profit">
+        <p class="profit-label">投資損益</p>
+        <p class="profit-value" id="comparison"></p>
+        <p class="muted" id="profit-rate"></p>
+      </div>
+      <p class="result-total">最終資産 <span id="outcome"></span></p>
       <p class="muted">どの年の判断が結果に影響したか、価格と取引履歴を見比べてみよう。</p>
       <button id="restart" type="button">もう一度遊ぶ</button>
     </section>
@@ -408,6 +454,7 @@ const marketEvents = [
   [2020, 3, -1, "新型コロナの感染拡大", "休業や外出制限でお店や工場の活動が止まり、世界の企業の売上が減る心配から株が売られました。"],
   [2020, 7, 1, "経済活動の再開と景気対策", "一部の営業が再開し、政府の支援や低金利もあって、企業の売上が回復すると期待されました。"],
   [2022, 5, -1, "インフレと米国の利上げ", "物価を抑えるため金利が上がると、企業のお金を借りる費用が増えます。将来の利益への期待が下がり、株が売られることがあります。"],
+  [2023, 7, 1, "自動車の生産回復とハイブリッド車の需要", "部品不足がやわらぐと、生産を増やして車を届けやすくなります。ハイブリッド車の需要も、販売や利益が伸びると期待される理由の一つです。", ["7203.T"]],
   [2023, 6, 1, "生成AIと半導体への投資期待", "新しいAIサービスが広がると、半導体やデータセンターの需要が増えると考えられ、関連企業の株が買われました。", ["0331418A", "03311187", "03311182"]],
   [2024, 3, 1, "日本株の最高値更新", "企業の利益改善や株主を意識した経営への期待から、日本株に買いが入りました。円安を追い風と見る投資家もいました。", ["03311182", "7974.T", "7203.T", "9983.T"]],
   [2024, 8, -1, "世界的な株安と円高", "米国の景気への不安が強まり、円も短期間で上昇しました。海外で稼ぐ企業の利益が円に換算すると減るという見方も出ました。"],
@@ -425,8 +472,11 @@ const instrument = get("instrument");
 const startYear = get("start-year");
 const endYear = get("end-year");
 const setup = get("setup");
-let selectedCode, periods, marketPrices, chartFirstMonth, previewMonths, events, activePin;
+let selectedCode, periods, marketPrices, chartFirstMonth, previewMonths, activePin;
 let index, cash, shares, trades, finished;
+let chartPoints = [];
+let advancing = false;
+let chartRun = 0;
 
 function yearOptions(select, min, value) {
   select.replaceChildren();
@@ -468,6 +518,17 @@ function gameUnit() {
   return instruments[selectedCode].type === "fund" ? "万口" : "株";
 }
 
+const budget = get("budget");
+const buyMethod = get("buy-method");
+
+function orderCount(action, price) {
+  if (action === "hold") return 0;
+  if (action === "buy" && buyMethod.value === "budget") {
+    return budget.validity.valid ? Math.floor(Math.round(budget.valueAsNumber * 100) / price) : NaN;
+  }
+  return quantity.validity.valid ? quantity.valueAsNumber : NaN;
+}
+
 function updateOrder(resetQuantity = false) {
   const { price } = periods[index];
   const maxBuy = Math.floor(cash / price);
@@ -480,18 +541,36 @@ function updateOrder(resetQuantity = false) {
   const action = order.elements.action.value;
   const max = action === "buy" ? maxBuy : shares;
   const hold = action === "hold";
+  const budgetMode = action === "buy" && buyMethod.value === "budget";
+  get("buy-method-group").hidden = action !== "buy";
   get("quantity-group").hidden = hold;
-  quantity.disabled = hold;
+  get("quantity-entry").hidden = budgetMode;
+  get("budget-entry").hidden = !budgetMode;
+  quantity.disabled = hold || budgetMode;
   quantity.max = max;
-  if (resetQuantity || hold) quantity.value = hold ? "" : 1;
-  const valid = hold || quantity.validity.valid;
-  const count = hold || !valid ? 0 : quantity.valueAsNumber;
-  quantity.setAttribute("aria-invalid", String(!valid));
-  get("quantity-error").textContent = valid ? "" : "1〜" + max + gameUnit() + "の整数を入力してください。";
+  budget.disabled = !budgetMode;
+  budget.min = price / 100;
+  budget.max = cash / 100;
+  if (resetQuantity || hold) {
+    quantity.value = hold ? "" : 1;
+    budget.value = "";
+  }
+  const count = orderCount(action, price);
+  const valid = Number.isInteger(count);
+  quantity.setAttribute("aria-invalid", String(!hold && !budgetMode && !valid));
+  budget.setAttribute("aria-invalid", String(budgetMode && !valid && Boolean(budget.value)));
+  get("quantity-error").textContent = valid || (budgetMode && !budget.value) ? "" : budgetMode ?
+    yen(price) + "〜" + yen(cash) + "で入力してください。" :
+    "1〜" + max + gameUnit() + "の整数を入力してください。";
   get("limit").textContent = "最大 " + max + gameUnit();
-  get("submit").disabled = !valid;
-  get("amount-label").textContent = { buy: "支払う金額", sell: "受け取る金額", hold: "取引金額" }[action];
-  get("amount").textContent = valid ? yen(count * price) : "—";
+  get("budget-quantity").textContent = "購入できる数量 " + (valid ? format.format(count) + gameUnit() : "—");
+  get("submit").disabled = advancing || !valid;
+  const amount = count * price;
+  get("available-cash").textContent = yen(cash);
+  get("amount-label").textContent = { buy: "購入額", sell: "売却額", hold: "取引額" }[action];
+  get("amount").textContent = valid ? yen(amount) : "—";
+  get("balance-label").textContent = { buy: "購入後の残金", sell: "売却後の残金", hold: "見送り後の残金" }[action];
+  get("cash-after").textContent = valid ? yen(cash + (action === "buy" ? -amount : amount)) : "—";
 }
 
 const plot = { left: 55, right: 336, top: 10, bottom: 128 };
@@ -535,29 +614,40 @@ function marketYears(count) {
   return Array.from({ length: gaps + 1 }, (_, i) => all[Math.round(i * (all.length - 1) / Math.max(1, gaps))]);
 }
 
-function findEvents(firstMonth) {
-  const marked = new Map();
+function findEvents(knownCount) {
+  const candidates = [];
   for (const [year, month, direction, title, reason, codes] of marketEvents) {
     if (codes && !codes.includes(selectedCode)) continue;
-    const target = year * 12 + month - 1 - firstMonth;
-    if (target < 0 || target >= marketPrices.length) continue;
+    const anchor = year * 12 + month - 1 - chartFirstMonth;
+    if (anchor < 0 || anchor >= knownCount) continue;
+
+    // Look for a sustained move around the event using only revealed prices.
+    const firstStart = Math.max(0, anchor - 6);
+    const lastStart = Math.min(anchor + 2, knownCount - 5);
+    const lastEnd = Math.min(anchor + 18, knownCount - 1);
     let strongest = null;
-    for (let i = Math.max(1, target - 1); i <= Math.min(target + 2, marketPrices.length - 1); i++) {
-      for (let j = Math.max(0, i - 3); j < i; j++) {
-        const change = (marketPrices[i] / marketPrices[j] - 1) * 100;
-        if (change * direction < 5 || strongest && Math.abs(change) <= Math.abs(strongest.change)) continue;
-        strongest = { at: i, from: j, change, title, reason };
+    for (let from = firstStart; from <= lastStart; from++) {
+      for (let at = Math.max(anchor, from + 4); at <= lastEnd; at++) {
+        const change = (marketPrices[at] / marketPrices[from] - 1) * 100;
+        if (change * direction < 10 || strongest && Math.abs(change) <= Math.abs(strongest.change)) continue;
+        strongest = { at, from, change, title, reason };
       }
     }
-    // Never reveal a market event before the month when it happened.
-    if (strongest) {
-      strongest.reveal = Math.max(target, strongest.at);
-      const previous = marked.get(strongest.at);
-      if (!previous || Math.abs(strongest.change) > Math.abs(previous.change)) marked.set(strongest.at, strongest);
-    }
+    if (strongest) candidates.push(strongest);
   }
-  return Array.from(marked.values()).sort((a, b) => a.at - b.at);
+  const selected = [];
+  candidates.sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
+  for (const event of candidates) {
+    const duplicate = selected.some(other => {
+      if (Math.sign(event.change) !== Math.sign(other.change)) return false;
+      const overlap = Math.min(event.at, other.at) - Math.max(event.from, other.from);
+      return overlap > Math.min(event.at - event.from, other.at - other.from) * 0.65;
+    });
+    if (!duplicate) selected.push(event);
+  }
+  return selected.sort((a, b) => a.at - b.at);
 }
+
 function monthText(offset) {
   const date = chartFirstMonth + offset;
   return Math.floor(date / 12) + "年" + (date % 12 + 1) + "月";
@@ -569,9 +659,16 @@ function showEvent(event, button) {
   button.setAttribute("aria-expanded", "true");
   get("event-title").textContent = event.title;
   get("event-reason").textContent = event.reason;
-  const movement = event.change >= 0 ? "上昇" : "下落";
-  get("event-move").textContent = monthText(event.from) + "〜" + monthText(event.at) +
-    "　" + Math.abs(event.change).toFixed(1) + "% " + movement;
+  const rise = event.change >= 0;
+  const rate = get("event-rate");
+  rate.textContent = Math.abs(event.change).toFixed(1) + "%" + (rise ? "上昇" : "下落");
+  rate.classList.toggle("event-rise", rise);
+  rate.classList.toggle("event-fall", !rise);
+  get("event-move").textContent = monthText(event.from) + "〜" + monthText(event.at);
+  const highlight = get("event-highlight");
+  highlight.setAttribute("points", chartPoints.slice(event.from, event.at + 1).join(" "));
+  highlight.dataset.direction = rise ? "rise" : "fall";
+  get("event-note").style.setProperty("--event-position", button.style.left);
   get("event-note").hidden = false;
   get("event-title").focus();
 }
@@ -589,36 +686,85 @@ function returnAxis(returns) {
   return { min: Math.floor(low / step) * step, max: Math.ceil(high / step) * step, step };
 }
 
-function drawMarketChart() {
-  const known = marketPrices.slice(0, previewMonths + index * 12 + 1);
+function drawMarketChart(yearIndex = index, extend = false) {
+  const known = marketPrices.slice(0, previewMonths + yearIndex * 12 + 1);
   const returns = known.map(value => (value / marketPrices[previewMonths] - 1) * 100);
   const { min, max, step } = returnAxis(returns);
-  const points = returns.map((value, i) => [plotX(i, known.length), plotY(value, max, min)]);
-  const [x, y] = points.at(-1);
+  chartPoints = returns.map((value, i) => [plotX(i, marketPrices.length), plotY(value, max, min)]);
+  const [x, y] = chartPoints.at(-1);
   const latest = formatPercent(returns.at(-1), 1);
   const chart = get("chart");
-  get("market-return").textContent = "開始時から " + latest;
+  const animate = extend && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const line = points => '<polyline points="' + points.join(" ") +
+    '" fill="none" stroke="#d9f5aa" stroke-width="2.5" stroke-linejoin="round"/>';
+  const existing = animate ? chartPoints.slice(0, -12) : chartPoints;
+  const fromX = existing.at(-1)[0];
   chart.innerHTML = chartAxes(min, max, step, value => formatPercent(value, 0), true) +
-    yearAxis(marketYears(known.length), known.length) +
-    '<polyline points="' + points.join(" ") + '" fill="none" stroke="#d9f5aa" stroke-width="2.5" stroke-linejoin="round"/>' +
-    '<circle cx="' + x + '" cy="' + y + '" r="4" fill="#d9f5aa"/>';
-  chart.setAttribute("aria-label", instruments[selectedCode].name + "の騰落率。" +
-    monthText(0) + "〜" + monthText(known.length - 1) + "。開始年1月を0%とし、直近は" + latest);
+    yearAxis(marketYears(marketPrices.length), marketPrices.length) + line(existing) +
+    (animate ? '<clipPath id="market-reveal"><rect id="market-reveal-width" x="' + fromX +
+      '" y="0" width="0" height="158"/></clipPath><g clip-path="url(#market-reveal)">' +
+      line(chartPoints.slice(-13)) + '</g>' : '') +
+    '<polyline id="event-highlight"/>' +
+    '<circle id="market-close-point" cx="' + x + '" cy="' + y + '" r="4" fill="#d9f5aa"' +
+      (animate ? ' visibility="hidden"' : '') + '/>';
+
+  const finish = () => {
+    get("market-close-point").removeAttribute("visibility");
+    get("market-return").textContent = "開始時から " + latest;
+    chart.setAttribute("aria-label", instruments[selectedCode].name + "の騰落率。" +
+      monthText(0) + "〜" + monthText(known.length - 1) + "の価格を表示。終了年は" +
+      periods.at(-1).year + "年。開始年1月を0%とし、直近は" + latest);
+    renderMarketEvents(known.length);
+    if (extend) {
+      advancing = false;
+      updateOrder();
+    }
+  };
+  if (!animate) {
+    finish();
+    return;
+  }
+  renderMarketEvents(existing.length);
+  const reveal = get("market-reveal-width");
+  const run = chartRun;
+  const startTime = performance.now();
+  function stepFrame(now) {
+    if (run !== chartRun) return;
+    const progress = Math.min(1, (now - startTime) / 650);
+    reveal.setAttribute("width", (x - fromX) * progress + (progress === 1 ? 3 : 0));
+    if (progress < 1) requestAnimationFrame(stepFrame);
+    else finish();
+  }
+  requestAnimationFrame(stepFrame);
+}
+
+function renderMarketEvents(knownCount) {
   const pins = get("event-pins");
   pins.replaceChildren();
   get("event-note").hidden = true;
+  get("event-highlight").removeAttribute("points");
   activePin = null;
-  const visibleEvents = events.filter(event => event.reveal < known.length);
+  const visibleEvents = findEvents(knownCount);
+  pins.hidden = visibleEvents.length === 0;
   get("event-help").textContent = visibleEvents.length ?
     "💬 相場イベントを選ぶと、値動きの背景を読めます。" : "この期間に表示できる相場イベントはありません。";
-  for (const event of visibleEvents) {
+  if (!visibleEvents.length) return;
+  const width = pins.clientWidth;
+  const buttonWidth = Math.min(26, width / visibleEvents.length);
+  const gap = buttonWidth / width * 100;
+  pins.style.setProperty("--pin-width", buttonWidth + "px");
+  let previous = -gap / 2;
+  for (const [i, event] of visibleEvents.entries()) {
+    // Keep nearby months tappable on a single row.
+    const rightLimit = 100 - gap * (visibleEvents.length - i - 0.5);
+    const position = Math.min(rightLimit, Math.max(previous + gap, chartPoints[event.at][0] / 360 * 100));
+    previous = position;
     const pin = document.createElement("button");
     pin.className = "event-pin";
     pin.type = "button";
-    const date = document.createElement("span");
-    date.className = "event-date";
-    date.textContent = monthText(event.at);
-    pin.append(date, "💬 " + event.title);
+    pin.textContent = "💬";
+    pin.title = monthText(event.at) + " " + event.title;
+    pin.style.left = position + "%";
     pin.setAttribute("aria-label", event.title + "の背景を読む");
     pin.setAttribute("aria-controls", "event-note");
     pin.setAttribute("aria-expanded", "false");
@@ -628,6 +774,7 @@ function drawMarketChart() {
 }
 
 get("dismiss-event").addEventListener("click", () => {
+  get("event-highlight").removeAttribute("points");
   get("event-note").hidden = true;
   activePin?.setAttribute("aria-expanded", "false");
   activePin?.focus();
@@ -672,13 +819,13 @@ function showAssetTrend(showTrend) {
   get("trend").toggleAttribute("hidden", !showTrend);
 }
 
-function render() {
+function render(marketYearIndex = index) {
   const { year, price } = periods[index];
   const equity = shares * price;
   get("years").innerHTML = periods.map(({ year }, i) =>
     '<li ' + (i === index ? 'aria-current="step"' : i < index ? 'class="past"' : '') + '>' + year + '</li>'
   ).join("");
-  drawMarketChart();
+  drawMarketChart(marketYearIndex);
   get("price").textContent = yen(price);
   get("market-date").textContent = year + "年1月の" + (gameUnit() === "株" ? "月初始値（株式分割調整後）" : "月末の基準価額");
   drawAllocation(equity);
@@ -702,14 +849,18 @@ function render() {
     const gain = total - initialCash;
     const sign = gain > 0 ? "＋" : gain < 0 ? "−" : "";
     get("outcome").textContent = yen(total);
-    get("comparison").textContent = "元手との差 " + sign + yen(Math.abs(gain)) +
-      "（" + sign + Math.abs(gain / initialCash * 100).toFixed(0) + "%）";
+    const comparison = get("comparison");
+    comparison.textContent = sign + yen(Math.abs(gain));
+    comparison.dataset.direction = gain > 0 ? "gain" : gain < 0 ? "loss" : "even";
+    get("profit-rate").textContent = "元手に対して " + formatPercent(gain / initialCash * 100, 1);
   } else {
     updateOrder(true);
   }
 }
 
 function start() {
+  chartRun++;
+  advancing = false;
   index = 0;
   cash = initialCash;
   shares = 0;
@@ -736,7 +887,6 @@ setup.addEventListener("submit", event => {
     year: first + i,
     price: Math.round(marketPrices[previewMonths + i * 12] * 100)
   }));
-  events = findEvents(chartFirstMonth);
   const fund = asset.type === "fund";
   get("company").textContent = asset.name;
   get("company").nextElementSibling.textContent = fund ? "投資信託" : "個別株";
@@ -760,12 +910,22 @@ order.addEventListener("change", event => {
   if (event.target.name === "action") updateOrder(true);
 });
 quantity.addEventListener("input", () => updateOrder());
+budget.addEventListener("input", () => updateOrder());
+buyMethod.addEventListener("change", () => {
+  const { price } = periods[index];
+  if (buyMethod.value === "budget") {
+    budget.value = "";
+  } else {
+    quantity.value = budget.validity.valid ? Math.floor(Math.round(budget.valueAsNumber * 100) / price) : 1;
+  }
+  updateOrder();
+});
 order.addEventListener("submit", event => {
   event.preventDefault();
-  if (finished) return;
+  if (finished || advancing) return;
   const { year, price } = periods[index];
   const action = order.elements.action.value;
-  const count = action === "hold" ? 0 : Number(quantity.value);
+  const count = orderCount(action, price);
   const change = action === "buy" ? count : -count;
   if (!Object.hasOwn(labels, action) || !Number.isInteger(count) ||
       (action !== "hold" && count < 1) || cash - change * price < 0 || shares + change < 0) return;
@@ -773,12 +933,25 @@ order.addEventListener("submit", event => {
   shares += change;
   trades.push({ year, price, action, count, cash, equity: shares * price });
   finished = index === periods.length - 1;
-  if (!finished) {
-    index++;
-    order.elements.action.value = "hold";
+  if (finished) {
+    render();
+    get("result-title").focus();
+    return;
   }
-  render();
-  get(finished ? "result-title" : "trade-title").focus();
+  index++;
+  advancing = true;
+  const run = ++chartRun;
+  order.elements.action.value = "hold";
+  render(index - 1);
+  const chartTitle = get("chart-title");
+  chartTitle.focus({ preventScroll: true });
+  requestAnimationFrame(() => {
+    if (run !== chartRun) return;
+    chartTitle.scrollIntoView({ block: "start", behavior: "instant" });
+    setTimeout(() => {
+      if (run === chartRun) drawMarketChart(index, true);
+    }, 200);
+  });
 });
 get("ratio-tab").addEventListener("click", () => showAssetTrend(false));
 get("trend-tab").addEventListener("click", () => showAssetTrend(true));
