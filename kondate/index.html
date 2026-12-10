@@ -89,6 +89,23 @@ summary { cursor: pointer; font-weight: 750; }
 details p { margin-top: 8px; }
 .result-value { font-size: 32px; font-weight: 800; margin-top: 12px; }
 #restart { margin-top: 14px; }
+.setup { margin: 0 0 18px; }
+.settings-grid { display: grid; grid-template-columns: 1.5fr 1.75fr 1fr 1fr; gap: 10px; margin: 12px 0; }
+.settings-grid label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; min-width: 0; }
+select { width: 100%; min-height: 44px; font: inherit; color: var(--ink); background: #fff; border: 1px solid #93a69c; border-radius: 8px; padding: 5px 7px; }
+#setup-submit:disabled { opacity: .55; cursor: default; }
+#availability { margin-bottom: 10px; }
+.years { grid-template-columns: repeat(auto-fit, minmax(66px, 1fr)); }
+.trade-date { margin: 18px 0 6px; }
+.chart-frame { position: relative; }
+.chart-frame .graph { height: clamp(150px, 41vw, 200px); }
+.event-pin { position: absolute; display: grid; place-items: center; transform: translate(-50%, -50%); min-height: 0; width: 32px; height: 32px; padding: 0; border: 2px solid #173d33; border-radius: 50%; background: #f9d886; color: #173d33; font-size: 17px; line-height: 1; }
+.event-pin:hover, .event-pin[aria-expanded="true"] { background: #fff1be; }
+.event-note { position: relative; margin-top: 13px; padding: 12px; border-radius: 13px; background: #fff4d5; color: #263830; }
+.event-note::before { content: ""; width: 14px; height: 14px; background: inherit; position: absolute; transform: rotate(45deg); top: -6px; left: 18px; }
+.event-note p { margin: 4px 0; }
+.event-note small { display: block; }
+#dismiss-event { min-height: 36px; margin-top: 6px; }
 footer { color: var(--muted); font-size: 12px; padding: 0 0 26px; }
 @media (max-width: 700px) {
   main, header > div { width: calc(100% - 28px); }
@@ -96,25 +113,52 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 26px; }
   .stats { grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .card { padding: 16px; }
   .intro { padding-top: 26px; }
+  .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .asset-select { grid-column: span 2; }
 }
 </style>
 </head>
 <body>
-<header><div><div class="brand"><span class="mark" aria-hidden="true">↗</span> 株式投資シミュレーター</div><small>2018–2022</small></div></header>
+<header><div><div class="brand"><span class="mark" aria-hidden="true">↗</span> 株式投資シミュレーター</div><small>1990–2026</small></div></header>
 <main>
   <section class="intro">
     <h1>株のタイムトラベル</h1>
-    <p class="muted">元手は10万円。毎年1月、任天堂の株を買う・売る・見送る。5年分の判断で、資産はどう変わる？</p>
+    <p class="muted">元手は10万円。投資先と期間を選び、毎年1月に「買う・売る・見送る」を決めよう。</p>
   </section>
+  <form id="setup" class="card setup">
+    <h2>チャレンジ設定</h2>
+    <div class="settings-grid">
+      <label class="asset-select">投資先の種類<select id="category" required>
+        <option value="">選んでください</option><option value="fund">投資信託</option><option value="stock">個別株</option>
+      </select></label>
+      <label class="asset-select">銘柄<select id="instrument" required disabled><option value="">種類を先に選択</option></select></label>
+      <label>開始年<select id="start-year" required disabled></select></label>
+      <label>終了年<select id="end-year" required disabled></select></label>
+    </div>
+    <p id="availability" class="muted" aria-live="polite">投資先の種類と銘柄を選んでください。</p>
+    <button id="setup-submit" type="submit" disabled>チャレンジを開始</button>
+  </form>
+  <div id="game" hidden>
   <ol class="years" id="years" aria-label="取引年"></ol>
   <div class="grid">
     <section class="card market" aria-labelledby="company">
       <div class="row"><h2 id="company">任天堂</h2><span class="tag">東証 7974</span></div>
-      <p class="price"><span id="price"></span><small> / 株</small></p>
+      <p class="price"><span id="price"></span><small id="trade-denomination"></small></p>
       <small id="market-date"></small>
       <figure class="chart">
-        <figcaption>任天堂の実際の月初始値（万円）</figcaption>
-        <svg class="graph" id="chart" viewBox="0 0 360 158" role="img" aria-label="任天堂株の月初始値"></svg>
+        <figcaption id="chart-title"></figcaption>
+        <div class="chart-frame">
+          <svg class="graph" id="chart" viewBox="0 0 360 158" preserveAspectRatio="none" role="img"></svg>
+          <div id="event-pins"></div>
+        </div>
+        <small id="event-help">💬 マークをタップすると、値動きの背景を読めます。</small>
+        <div id="event-note" class="event-note" hidden>
+          <strong id="event-title" tabindex="-1"></strong>
+          <p id="event-reason"></p>
+          <small id="event-move"></small>
+          <small>値動きには複数の要因があります。</small>
+          <button id="dismiss-event" type="button">閉じる</button>
+        </div>
       </figure>
     </section>
     <section class="card" id="trade" aria-labelledby="trade-title">
@@ -129,8 +173,8 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 26px; }
           </div>
         </fieldset>
         <div id="quantity-group">
-          <label for="quantity">取引する株数</label>
-          <div><input id="quantity" type="number" inputmode="numeric" min="1" step="1" required aria-describedby="limit quantity-error"> 株</div>
+          <label for="quantity">取引する<span id="quantity-label">株数</span></label>
+          <div><input id="quantity" type="number" inputmode="numeric" min="1" step="1" required aria-describedby="limit quantity-error"> <span id="quantity-unit">株</span></div>
           <small id="limit"></small>
           <small id="quantity-error" aria-live="polite"></small>
         </div>
@@ -142,15 +186,15 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 26px; }
       <h2 id="result-title" tabindex="-1">取引終了</h2>
       <p class="result-value" id="outcome"></p>
       <p id="comparison"></p>
-      <p class="muted">どの年の判断が結果に影響したか、株価と取引履歴を見比べてみよう。</p>
+      <p class="muted">どの年の判断が結果に影響したか、価格と取引履歴を見比べてみよう。</p>
       <button id="restart" type="button">もう一度遊ぶ</button>
     </section>
   </div>
   <section class="stats" aria-label="資産の内訳">
     <div class="card stat"><small>総資産</small><strong id="assets"></strong></div>
     <div class="card stat"><small>現金</small><strong id="cash"></strong></div>
-    <div class="card stat"><small>保有株数</small><strong id="shares"></strong></div>
-    <div class="card stat"><small>保有株の評価額</small><strong id="equity"></strong></div>
+    <div class="card stat"><small id="share-label">保有株数</small><strong id="shares"></strong></div>
+    <div class="card stat"><small>保有分の評価額</small><strong id="equity"></strong></div>
   </section>
   <section class="card allocation" aria-labelledby="allocation-title">
     <div class="row">
@@ -164,48 +208,259 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 26px; }
     <svg id="trend" class="graph" viewBox="0 0 360 158" role="img" aria-label="現金と保有株の評価額の推移（万円）" hidden></svg>
     <ul class="asset-legend">
       <li class="row"><span><i class="swatch cash-color" aria-hidden="true"></i>現金</span><strong id="cash-ratio"></strong></li>
-      <li class="row"><span><i class="swatch equity-color" aria-hidden="true"></i>株式</span><strong id="equity-ratio"></strong></li>
+      <li class="row"><span><i class="swatch equity-color" aria-hidden="true"></i><span id="equity-label">株式</span></span><strong id="equity-ratio"></strong></li>
     </ul>
   </section>
   <section class="card history" aria-labelledby="history-title">
     <h2 id="history-title">取引履歴</h2>
     <p class="muted" id="empty">確定した取引がここに表示されます。</p>
     <table id="history" hidden>
-      <thead><tr><th scope="col">年月</th><th scope="col">判断</th><th scope="col">株価</th><th scope="col">取引後の現金</th></tr></thead>
+      <thead><tr><th scope="col">年月</th><th scope="col">判断</th><th scope="col">取引価格</th><th scope="col">取引後の現金</th></tr></thead>
       <tbody></tbody>
     </table>
   </section>
+  </div>
   <details class="card">
-    <summary>ルールと株価について</summary>
-    <p>各年の1月に、買う・売る・見送るのいずれかを一度だけ確定できます。総資産は現金と保有株の評価額（株価 × 株数）の合計です。</p>
-    <p>折れ線は取引時点までの実際の月初始値です。ゲーム内の取引には1月の始値を1万円単位に四捨五入して使い、1株ずつ売買できます。配当・税金・手数料は計算に含めません。最終結果は2022年1月の価格で保有株を評価します。</p>
-    <p>株価出典 <a href="https://finance.yahoo.co.jp/quote/7974.T/history?from=20180101&amp;to=20220131&amp;timeFrame=m">Yahoo!ファイナンス 任天堂（7974）月足</a>。2018年1月〜2022年1月の分割前の始値を使用。</p>
+    <summary>ルールと価格データ</summary>
+    <p>各年1月に1回だけ取引します。終了年の1月の取引後、現金と保有分の評価額を合計します。配当・税金・手数料は計算に含めません。</p>
+    <p>チャートの個別株は株式分割を調整した月初始値、投資信託は各月末の基準価額（1万口あたり）です。開始時のゲーム内価格を1単位4万円とし、その後は実際の価格の比率で換算して1万円単位に丸めます。取引価格の下限は1万円です。</p>
+    <p id="source-note">データ出典はYahoo!ファイナンスです。銘柄ごとの収録範囲はチャレンジ設定で確認できます。</p>
   </details>
   <footer>金融経済教育セミナー用のシミュレーション</footer>
 </main>
 <script>
 "use strict";
 const initialCash = 100000;
-const monthlyOpeningPrices = [
-  [42120, 49800, 48500, 47000, 46490, 44510, 35910, 38000, 40000, 41600, 35130, 35060],
-  [28410, 32300, 30690, 32300, 38380, 38500, 39870, 40430, 40290, 40300, 40170, 42620],
-  [43010, 38670, 36100, 41800, 44800, 44270, 48340, 46000, 57460, 60480, 57150, 59250],
-  [65980, 61280, 65880, 62950, 63000, 67750, 64720, 56920, 53360, 52040, 50900, 50100],
-  [54000]
+const instruments = {
+  "0331418A": { name: "オール・カントリー", detail: "eMAXIS Slim 全世界株式（オール・カントリー）", type: "fund" },
+  "03311187": { name: "S&P500", detail: "eMAXIS Slim 米国株式（S&P500）", type: "fund" },
+  "03311182": { name: "日経平均", detail: "eMAXIS Slim 国内株式（日経平均）", type: "fund" },
+  "7974.T": { name: "任天堂", detail: "任天堂（7974）", type: "stock" },
+  "7203.T": { name: "トヨタ", detail: "トヨタ自動車（7203）", type: "stock" },
+  "9983.T": { name: "ユニクロ（ファーストリテイリング）", detail: "ファーストリテイリング（9983）", type: "stock" }
+};
+// Yahoo!ファイナンスの月足から採録。first は西暦年 × 12 + 月 - 1。
+const marketData = {
+  "0331418A": { first: 24225, values: [
+    10000, 10271, 9254, 9848, 10387, 10429, 10868, 10142, 10521, 10758, 10194, 10556,
+    10999, 11361, 11736, 11667, 10793, 9170, 10020, 10431, 10691, 11032, 11836, 11401,
+    11175, 12431, 12788, 13130, 13583, 14347, 14899, 15100, 15458, 15483, 15819, 15544,
+    16530, 16366, 16971, 15900, 15771, 17283, 16561, 16553, 16241, 16758, 16909, 16016,
+    17321, 17017, 16024, 16696, 17131, 17078, 17474, 18280, 19676, 20006, 20264, 19813,
+    19168, 20589, 20899, 22062, 23162, 24097, 24470, 24994, 26442, 25027, 24551, 24913,
+    26623, 26586, 27686, 27705, 26392, 25579, 24519, 26263, 27500, 28978, 29225, 30410,
+    32308, 32705, 33365, 33732, 34542, 32176, 35897, 37737, 38017, 37521, 38905, 37791,
+    37716, 36180, 36534
+  ] },
+  "03311187": { first: 24222, values: [
+    10330, 10714, 11016, 10121, 10368, 9231, 9770, 10372, 10484, 10989, 10259, 10619,
+    11035, 10515, 10808, 11227, 11711, 12047, 12168, 11089, 9738, 10714, 11130, 11252,
+    11626, 12669, 12113, 11892, 13000, 13288, 13641, 14043, 15142, 15861, 15975, 16444,
+    16777, 17277, 16951, 18163, 18432, 19204, 17837, 17684, 19683, 18851, 18669, 18301,
+    19236, 19417, 18548, 20365, 19380, 18035, 18524, 19213, 19167, 19670, 20875, 22664,
+    22984, 23519, 22940, 22238, 23926, 24281, 26026, 27391, 28559, 28832, 29510, 31789,
+    29851, 29198, 29562, 32262, 32695, 34182, 33955, 31801, 30280, 28788, 30919, 32527,
+    34608, 34812, 36175, 38371, 38984, 39535, 39183, 39424, 37183, 41982, 44260, 44399,
+    43950, 45408, 44450, 44816, 42928, 43104
+  ] },
+  "03311182": { first: 24217, values: [
+    9399, 9205, 9643, 9529, 9584, 9689, 9831, 10437, 9494, 9680, 8684, 9012,
+    9284, 9278, 9743, 9019, 9328, 9435, 9082, 9612, 10130, 10293, 10470, 10269,
+    9366, 8459, 9027, 9778, 9973, 9713, 10354, 10434, 10340, 11897, 12367, 12464,
+    13055, 13223, 13058, 13083, 13058, 12371, 12741, 13438, 13182, 12694, 13154, 12334,
+    12123, 12821, 12372, 12578, 12183, 12832, 12971, 12075, 12840, 13019, 12164, 12738,
+    12799, 13196, 13580, 14539, 15637, 15629, 15377, 15122, 14647, 15894, 15907, 17246,
+    18627, 19324, 18383, 18425, 18965, 18734, 18526, 18291, 18847, 18427, 19259, 19102,
+    17944, 17341, 17548, 18485, 19734, 20017, 20830, 22053, 25723, 24663, 24730, 26194,
+    28919, 25259, 29327, 32816, 34679, 31854, 32837, 33247, 31529, 29928, 29569
+  ] },
+  "7974.T": { first: 23880, values: [
+    1111.11, 1214.82, 1377.78, 1533.34, 1488.89, 1548.15, 2103.7, 2177.78, 2096.3, 1407.41, 1748.15, 1600.0,
+    1370.37, 1481.48, 1600.0, 1760.0, 1610.0, 1410.0, 1370.0, 1370.0, 1190.0, 1420.0, 1390.0, 1150.0,
+    1190.0, 1180.0, 1070.0, 961.0, 1040.0, 1070.0, 1080.0, 1030.0, 1090.0, 970.0, 955.0, 1050.0,
+    1070.0, 1040.0, 983.0, 980.0, 973.0, 949.0, 963.0, 975.0, 1010.0, 936.0, 758.0, 636.0,
+    718.0, 675.0, 635.0, 667.0, 650.0, 649.0, 713.0, 667.0, 633.0, 587.0, 540.0, 545.0,
+    541.0, 515.0, 506.0, 513.0, 540.0, 515.0, 485.0, 577.0, 623.0, 710.0, 750.0, 803.0,
+    802.0, 784.0, 705.0, 678.0, 820.0, 800.0, 816.0, 754.0, 655.0, 723.0, 740.0, 800.0,
+    823.0, 790.0, 844.0, 876.0, 928.0, 920.0, 949.0, 1180.0, 1000.0, 1110.0, 1100.0, 1290.0,
+    1300.0, 1340.0, 1160.0, 1150.0, 1220.0, 1300.0, 1288.0, 1390.0, 1247.0, 1240.0, 1000.0, 1144.0,
+    1100.0, 1080.0, 998.0, 1045.0, 1184.0, 1440.0, 1751.0, 1670.0, 1861.0, 1684.0, 1669.0, 1683.0,
+    1669.0, 1961.0, 2431.0, 1800.0, 1800.0, 1544.0, 1860.0, 1800.0, 1860.0, 1939.0, 1834.0, 1602.0,
+    1844.0, 1861.0, 1908.0, 2060.0, 2042.0, 2262.0, 2324.0, 2180.0, 1903.0, 1714.0, 1917.0, 2137.0,
+    2330.0, 1947.0, 1969.0, 1960.0, 1809.0, 1751.0, 1761.0, 1492.0, 1430.0, 1400.0, 1209.0, 1310.0,
+    1155.0, 942.0, 940.0, 946.0, 911.0, 882.0, 878.0, 972.0, 977.0, 935.0, 875.0, 927.0,
+    1028.0, 1040.0, 1059.0, 1046.0, 1045.0, 1133.0, 1270.0, 1240.0, 1170.0, 1312.0, 1204.0, 1225.0,
+    1279.0, 1182.0, 1164.0, 1166.0, 1174.0, 1148.0, 1155.0, 1190.0, 1172.0, 1300.0, 1317.0, 1315.0,
+    1445.0, 1625.0, 1725.0, 1763.0, 1681.0, 1900.0, 1912.0, 2151.0, 2417.0, 2406.0, 2401.0, 2740.0,
+    3095.0, 3590.0, 3175.0, 3425.0, 3775.0, 4255.0, 4535.0, 5710.0, 5360.0, 5950.0, 7260.0, 6940.0,
+    6410.0, 5230.0, 5030.0, 5140.0, 5670.0, 5760.0, 5980.0, 5230.0, 5340.0, 4350.0, 3330.0, 2900.0,
+    3520.0, 2715.0, 2765.0, 2885.0, 2644.0, 2582.0, 2658.0, 2560.0, 2508.0, 2281.0, 2288.0, 2130.0,
+    2211.0, 2525.0, 2427.0, 3140.0, 3075.0, 2689.0, 2632.0, 2408.0, 2341.0, 2099.0, 2071.0, 2279.0,
+    2400.0, 2246.0, 2425.0, 2240.0, 1944.0, 1879.0, 1507.0, 1243.0, 1352.0, 1127.0, 1200.0, 1162.0,
+    1081.0, 1032.0, 1216.0, 1260.0, 1078.0, 896.0, 939.0, 867.0, 873.0, 995.0, 1024.0, 1009.0,
+    937.0, 900.0, 899.0, 1004.0, 1065.0, 1005.0, 1186.0, 1235.0, 1130.0, 1114.0, 1099.0, 1315.0,
+    1400.0, 1198.5, 1235.5, 1234.0, 1068.5, 1177.5, 1217.0, 1150.0, 1168.5, 1190.5, 1256.0, 1385.0,
+    1251.5, 1135.0, 1285.0, 1765.5, 2012.0, 2090.0, 2070.5, 2177.0, 2483.5, 2041.5, 1930.5, 1900.0,
+    1655.0, 1720.0, 1559.0, 1603.5, 1467.5, 1620.0, 1470.5, 2058.5, 2280.0, 2680.0, 2543.0, 2800.0,
+    2454.0, 2250.0, 2350.5, 2596.5, 2840.0, 3344.0, 3769.0, 3717.0, 3699.0, 4177.0, 4406.0, 4590.0,
+    4212.0, 4980.0, 4850.0, 4700.0, 4649.0, 4451.0, 3591.0, 3800.0, 4000.0, 4160.0, 3513.0, 3506.0,
+    2841.0, 3230.0, 3069.0, 3230.0, 3838.0, 3850.0, 3987.0, 4043.0, 4029.0, 4030.0, 4017.0, 4262.0,
+    4301.0, 3867.0, 3610.0, 4180.0, 4480.0, 4427.0, 4834.0, 4600.0, 5746.0, 6048.0, 5715.0, 5925.0,
+    6598.0, 6128.0, 6588.0, 6295.0, 6300.0, 6775.0, 6472.0, 5692.0, 5336.0, 5204.0, 5090.0, 5010.0,
+    5400.0, 5715.0, 5887.0, 6273.0, 5920.0, 5728.0, 5876.0, 5893.0, 5688.0, 5718.0, 6107.0, 5911.0,
+    5444.0, 5590.0, 5097.0, 5209.0, 5788.0, 5917.0, 6589.0, 6451.0, 6260.0, 6277.0, 6343.0, 6917.0,
+    7227.0, 8289.0, 8450.0, 8253.0, 7720.0, 8481.0, 8655.0, 8088.0, 7957.0, 7760.0, 7960.0, 8900.0,
+    9290.0, 10110.0, 11345.0, 10300.0, 11925.0, 11785.0, 13805.0, 12820.0, 13190.0, 12810.0, 13080.0, 13200.0,
+    10880.0, 9800.0, 8725.0, 8884.0, 7600.0, 7261.0, 6815.0, 7636.0, 9066.0, 7810.0, 8394.0, 8902.0
+  ] },
+  "7203.T": { first: 23880, values: [
+    426.45, 414.88, 385.12, 361.98, 383.47, 416.53, 421.82, 400.0, 369.09, 336.36, 330.91, 327.27,
+    318.19, 314.55, 334.54, 334.55, 336.36, 327.27, 332.0, 328.0, 304.0, 318.0, 318.0, 292.0,
+    310.0, 292.0, 286.0, 276.0, 294.0, 300.0, 286.0, 284.0, 286.0, 282.0, 280.0, 282.0,
+    296.0, 278.0, 270.0, 300.0, 350.0, 332.0, 306.0, 324.0, 336.0, 340.0, 376.0, 338.0,
+    356.0, 392.0, 406.0, 394.0, 394.0, 428.0, 442.0, 426.0, 430.0, 410.0, 424.0, 422.0,
+    418.0, 378.0, 346.0, 348.0, 342.0, 332.0, 338.0, 366.0, 382.0, 376.0, 378.0, 400.0,
+    444.0, 460.0, 452.0, 474.0, 478.0, 494.0, 546.0, 522.0, 522.0, 570.0, 544.0, 622.0,
+    668.0, 626.0, 618.0, 620.0, 744.0, 666.0, 670.0, 728.0, 630.0, 738.0, 690.0, 736.0,
+    750.0, 718.0, 700.0, 700.0, 692.0, 690.0, 712.0, 712.0, 590.0, 610.0, 584.0, 626.0,
+    590.0, 622.0, 618.0, 694.0, 698.0, 652.0, 776.0, 800.0, 690.0, 688.0, 718.0, 694.0,
+    998.0, 948.0, 880.0, 1054.0, 1088.0, 976.0, 974.0, 928.0, 930.0, 860.0, 866.0, 790.0,
+    740.0, 786.0, 800.0, 874.0, 832.0, 842.0, 882.0, 830.0, 722.0, 638.0, 608.0, 640.0,
+    690.0, 694.0, 690.0, 738.0, 706.0, 682.0, 634.0, 586.0, 576.0, 620.0, 604.0, 650.0,
+    650.0, 572.0, 563.0, 527.0, 524.0, 572.0, 624.0, 618.0, 654.0, 662.0, 664.0, 648.0,
+    750.0, 700.0, 760.0, 768.0, 802.0, 802.0, 890.0, 896.0, 870.0, 840.0, 818.0, 770.0,
+    830.0, 810.0, 812.0, 800.0, 762.0, 776.0, 796.0, 852.0, 904.0, 1060.0, 1080.0, 1162.0,
+    1226.0, 1216.0, 1238.0, 1290.0, 1332.0, 1212.0, 1194.0, 1200.0, 1266.0, 1288.0, 1374.0, 1398.0,
+    1622.0, 1590.0, 1598.0, 1524.0, 1474.0, 1480.0, 1560.0, 1440.0, 1352.0, 1358.0, 1350.0, 1248.0,
+    1176.0, 1150.0, 1104.0, 1002.0, 1056.0, 1080.0, 1004.0, 930.0, 966.0, 898.0, 786.0, 596.0,
+    606.0, 574.0, 612.0, 634.0, 772.0, 762.0, 722.0, 802.0, 800.0, 712.0, 712.0, 678.0,
+    780.0, 699.0, 666.0, 751.0, 712.0, 652.0, 608.0, 612.0, 570.0, 601.0, 566.2, 650.0,
+    650.0, 677.0, 765.0, 671.0, 660.0, 683.0, 664.0, 634.0, 548.0, 525.8, 520.4, 517.0,
+    522.2, 559.0, 676.0, 721.0, 656.0, 596.4, 646.0, 596.0, 618.0, 602.0, 616.0, 708.0,
+    840.0, 884.0, 943.0, 979.0, 1128.0, 1182.0, 1214.0, 1206.0, 1196.0, 1262.0, 1278.0, 1278.0,
+    1272.0, 1176.0, 1158.6, 1167.8, 1115.4, 1155.8, 1220.0, 1217.0, 1192.6, 1290.0, 1366.0, 1472.0,
+    1513.0, 1510.2, 1623.0, 1653.6, 1659.6, 1714.6, 1635.6, 1647.8, 1424.8, 1404.0, 1476.0, 1538.2,
+    1480.0, 1460.0, 1170.6, 1186.0, 1080.8, 1140.2, 1020.0, 1143.0, 1252.4, 1166.0, 1216.4, 1357.8,
+    1402.0, 1298.0, 1284.0, 1217.4, 1204.8, 1187.0, 1178.6, 1247.8, 1243.0, 1343.2, 1404.0, 1416.2,
+    1460.0, 1504.0, 1439.4, 1366.6, 1436.2, 1390.0, 1430.0, 1484.4, 1370.2, 1410.8, 1325.6, 1400.0,
+    1236.0, 1328.4, 1347.0, 1314.2, 1371.0, 1261.8, 1353.0, 1403.6, 1393.4, 1449.0, 1492.0, 1540.2,
+    1519.8, 1511.4, 1388.2, 1286.0, 1320.6, 1357.0, 1352.0, 1261.8, 1398.0, 1384.0, 1373.2, 1422.2,
+    1606.0, 1455.6, 1582.2, 1738.8, 1670.0, 1826.0, 1945.6, 1977.4, 1940.2, 1980.0, 2028.0, 2007.5,
+    2158.0, 2261.0, 2119.5, 2222.5, 2267.0, 2140.0, 2095.0, 2152.0, 2073.0, 1880.0, 2054.0, 2024.0,
+    1798.0, 1911.0, 1866.0, 1897.5, 1870.5, 1946.0, 2308.0, 2398.0, 2485.0, 2700.5, 2703.5, 2819.0,
+    2605.0, 2940.5, 3595.0, 3801.0, 3600.0, 3402.0, 3325.0, 2901.0, 2789.5, 2569.0, 2629.0, 2565.0,
+    3103.0, 2825.0, 2744.5, 2649.0, 2727.0, 2737.5, 2490.0, 2715.0, 2872.0, 2826.5, 3150.0, 3132.0,
+    3411.0, 3600.0, 3685.0, 3280.0, 3000.0, 3006.0, 2765.0, 2999.0, 3150.0, 2900.0, 3090.0, 3388.0
+  ] },
+  "9983.T": { first: 23967, values: [
+    200.75, 248.49, 280.3, 276.51, 276.51, 218.33, 208.33, 184.17, 180.0, 173.33, 143.34, 151.66,
+    110.0, 108.5, 103.25, 110.0, 117.5, 120.75, 120.83, 116.66, 120.83, 165.0, 215.0, 304.16,
+    391.67, 516.66, 483.33, 1141.67, 1329.17, 1441.66, 1708.33, 2133.33, 3116.66, 3466.66, 3120.83, 2704.17,
+    3562.49, 3916.66, 3804.17, 3666.66, 3333.33, 2866.66, 3666.67, 4516.66, 4466.67, 3749.99, 3265.0, 3164.99,
+    3366.67, 4544.99, 3849.99, 3566.66, 3776.67, 2366.66, 2333.33, 2376.67, 2036.66, 1998.34, 1056.67, 800.0,
+    1083.33, 1090.0, 1110.0, 905.0, 1043.33, 1153.34, 1050.0, 1266.66, 1453.33, 1410.0, 1093.33, 1066.66,
+    956.67, 1156.67, 1303.34, 1220.0, 1293.34, 1566.66, 1753.33, 2316.66, 2180.0, 2176.66, 2350.0, 2516.66,
+    2869.99, 2836.66, 2733.33, 2933.33, 2650.0, 2666.66, 2499.99, 2280.0, 2566.67, 2633.33, 2389.99, 2306.66,
+    2150.0, 2076.66, 1906.67, 1923.33, 2210.0, 2800.0, 2836.66, 2736.67, 2863.33, 3886.66, 3473.33, 3319.99,
+    3849.99, 3610.0, 3263.33, 3153.33, 3076.67, 3633.33, 3750.0, 3640.0, 3433.33, 3849.99, 3173.33, 3160.0,
+    3053.33, 2743.33, 3126.66, 2940.0, 2223.33, 2260.0, 2239.99, 2200.0, 2433.33, 2516.66, 2529.99, 2540.0,
+    2896.66, 3216.67, 3073.33, 3399.99, 4033.33, 3643.33, 3583.33, 3553.33, 3583.33, 4536.66, 3863.33, 3186.66,
+    3786.66, 3400.0, 3720.0, 4153.33, 4059.99, 3686.66, 3823.33, 4839.99, 5173.33, 5886.66, 5063.33, 4999.99,
+    5473.33, 4666.66, 4286.66, 4486.67, 4330.0, 3863.33, 3940.0, 3510.0, 4433.33, 4363.33, 4023.33, 4236.67,
+    3489.99, 4299.99, 3986.66, 4356.67, 4626.66, 4836.66, 4663.33, 4706.66, 4156.66, 4683.33, 5026.66, 5589.99,
+    6296.66, 5893.32, 5830.0, 5333.33, 5349.99, 6089.99, 6039.99, 5899.99, 6266.66, 7499.99, 8119.99, 8389.99,
+    10283.32, 11916.65, 11533.32, 11166.65, 11016.65, 10683.32, 12399.99, 11016.66, 12866.65, 14166.65, 12469.99, 11516.65,
+    12418.32, 10599.99, 11319.99, 11049.99, 11429.99, 10894.99, 12204.99, 14154.98, 14238.32, 14526.65, 14466.65, 15508.32,
+    15726.65, 15734.98, 17039.98, 18616.65, 20273.31, 16329.99, 16123.32, 14586.65, 16626.65, 13999.99, 12869.99, 10463.32,
+    11933.32, 9228.33, 9836.66, 9236.66, 11099.99, 12133.32, 10933.32, 11813.32, 13499.99, 14159.99, 11823.32, 11883.32,
+    11659.99, 11966.65, 12339.99, 12496.66, 11003.32, 10529.99, 11113.32, 12556.66, 14649.99, 15193.31, 16339.99, 14029.99,
+    14369.98, 16176.65, 15706.65, 16933.31, 16089.98, 17233.32, 19466.64, 19023.31, 19736.65, 18033.31, 16683.32, 17479.99,
+    17513.32, 21166.64, 20756.65, 21899.98, 21793.32, 20583.31, 21403.31, 22259.98, 22309.98, 21263.31, 19119.99, 17666.65,
+    14496.65, 16996.65, 20189.98, 20553.31, 18849.98, 20979.98, 22249.98, 24153.31, 28896.64, 31323.3, 30009.97, 35383.3,
+    29333.3, 30036.63, 29916.64, 27899.98, 24599.98, 24233.31, 27333.3, 25833.3, 22423.31, 21713.31, 22243.31, 20833.32,
+    20976.64, 19869.98, 20473.31, 23399.98, 26733.31, 27086.63, 25069.98, 27703.31, 27466.64, 26516.64, 26299.97, 26530.0,
+    29070.0, 32300.0, 32730.0, 36980.0, 35740.0, 33350.0, 32970.0, 33610.0, 37710.0, 34440.0, 39300.0, 43260.0,
+    47570.0, 40850.0, 40720.0, 40870.0, 40980.0, 47300.0, 47920.0, 48520.0, 49920.0, 53390.0, 50050.0, 46300.0,
+    44760.0, 47230.0, 47650.0, 49210.0, 46520.0, 46300.0, 44740.0, 55500.0, 57100.0, 57400.0, 60230.0, 67910.0,
+    63350.0, 73000.0, 82740.0, 82700.0, 78430.0, 72200.0, 70720.0, 74810.0, 84350.0
+  ] }
+};
+// Month numbers are 1-based. Event windows allow for monthly sampling.
+const marketEvents = [
+  [1990, 3, -1, "バブル崩壊", "土地や株が値上がりする期待がしぼみ、株を売る人が増えました。"],
+  [1997, 10, -1, "アジア通貨危機と金融不安", "アジアの通貨下落や日本の金融機関の経営不安が重なり、企業の先行きを心配する人が増えました。"],
+  [2000, 4, -1, "ITバブルの崩壊", "インターネット企業への期待が大きくふくらんだあと、利益の見通しを見直す動きが株式市場に広がりました。"],
+  [2003, 6, 1, "景気回復への期待", "世界で景気が持ち直し、企業の売上や利益が回復することを期待して、株を買う動きが広がりました。"],
+  [2008, 10, -1, "リーマン・ショック", "米国の大手証券会社が破綻し、お金を貸す側が慎重になりました。企業や家計がお金を使いにくくなり、利益が減ると考えた投資家が株を売りました。"],
+  [2009, 4, 1, "金融危機からの反発", "各国の景気対策で、経済が最悪期を抜けるという見方が出ました。下落時に売られた株に買いが戻りました。"],
+  [2011, 3, -1, "東日本大震災", "工場の停止や部品の不足が起き、企業が商品を作ったり届けたりしにくくなると心配されました。"],
+  [2013, 3, 1, "金融緩和への期待", "日本銀行がお金を借りやすくする政策を進め、景気を支えると期待されました。円安は海外で稼ぐ企業の円換算の売上にも影響します。"],
+  [2015, 8, -1, "中国経済の減速懸念", "中国での需要が弱くなると、世界の企業の商品が売れにくくなると考えられ、株が売られました。"],
+  [2016, 7, 1, "『Pokémon GO』の配信", "世界的な人気を受けて、任天堂のゲーム事業への期待が高まりました。人気の大きさと任天堂に入る利益は同じではありません。", ["7974.T"]],
+  [2017, 4, 1, "Nintendo Switchの発売", "新しいゲーム機の売れ行きが良いと、ゲーム機やソフトの利益が増えると期待され、株が買われやすくなります。", ["7974.T"]],
+  [2018, 12, -1, "米中の貿易摩擦", "関税で商品の値段や企業の負担が上がり、売上や利益が減るかもしれないと考えられました。"],
+  [2020, 3, -1, "新型コロナの感染拡大", "休業や外出制限でお店や工場の活動が止まり、世界の企業の売上が減る心配から株が売られました。"],
+  [2020, 7, 1, "経済活動の再開と景気対策", "一部の営業が再開し、政府の支援や低金利もあって、企業の売上が回復すると期待されました。"],
+  [2022, 5, -1, "インフレと米国の利上げ", "物価を抑えるため金利が上がると、企業のお金を借りる費用が増えます。将来の利益への期待が下がり、株が売られることがあります。"],
+  [2023, 6, 1, "生成AIと半導体への投資期待", "新しいAIサービスが広がると、半導体やデータセンターの需要が増えると考えられ、関連企業の株が買われました。", ["0331418A", "03311187", "03311182"]],
+  [2024, 3, 1, "日本株の最高値更新", "企業の利益改善や株主を意識した経営への期待から、日本株に買いが入りました。円安を追い風と見る投資家もいました。", ["03311182", "7974.T", "7203.T", "9983.T"]],
+  [2024, 8, -1, "世界的な株安と円高", "米国の景気への不安が強まり、円も短期間で上昇しました。海外で稼ぐ企業の利益が円に換算すると減るという見方も出ました。"],
+  [2025, 4, -1, "米国の関税政策をめぐる不安", "輸入品に関税がかかると、商品が値上がりしたり、企業が費用を負担したりします。利益の先行きを心配する人が増えました。"]
 ];
-const marketPrices = monthlyOpeningPrices.flat();
-const periods = monthlyOpeningPrices.map(([opening], i) => ({
-  year: 2018 + i,
-  opening,
-  price: Math.round(opening / 10000) * 10000
-}));
+
 const labels = { buy: "購入", sell: "売却", hold: "見送り" };
 const get = id => document.getElementById(id);
 const format = new Intl.NumberFormat("ja-JP");
 const yen = value => format.format(value) + "円";
 const order = get("order");
 const quantity = get("quantity");
+const category = get("category");
+const instrument = get("instrument");
+const startYear = get("start-year");
+const endYear = get("end-year");
+const setup = get("setup");
+let selectedCode, periods, marketPrices, events, activePin;
 let index, cash, shares, trades, finished;
+
+function yearOptions(select, min, value) {
+  select.replaceChildren();
+  for (let year = 1990; year <= 2026; year++) {
+    const item = new Option(year + "年", year);
+    item.disabled = year < min;
+    select.add(item);
+  }
+  select.value = String(value);
+}
+function earliestYear(code) {
+  return Math.ceil(marketData[code].first / 12);
+}
+function updateSelection() {
+  const code = instrument.value;
+  const minimum = code ? earliestYear(code) : 1990;
+  const first = Math.max(minimum, Number(startYear.value) || 2018);
+  const last = Math.max(first, Number(endYear.value) || 2022);
+  yearOptions(startYear, minimum, first);
+  yearOptions(endYear, first, last);
+  startYear.disabled = endYear.disabled = get("setup-submit").disabled = !code;
+  get("availability").textContent = code ?
+    instruments[code].detail + "。選べる期間は" + minimum + "〜2026年です。収録のない年は選べません。" :
+    "投資先の種類と銘柄を選んでください。";
+}
+category.addEventListener("change", () => {
+  instrument.replaceChildren(new Option(category.value ? "選んでください" : "種類を先に選択", ""));
+  for (const [code, asset] of Object.entries(instruments)) {
+    if (asset.type === category.value) instrument.add(new Option(asset.name, code));
+  }
+  instrument.disabled = !category.value;
+  updateSelection();
+});
+instrument.addEventListener("change", updateSelection);
+startYear.addEventListener("change", updateSelection);
+updateSelection();
+
+function gameUnit() {
+  return instruments[selectedCode].type === "fund" ? "口" : "株";
+}
 
 function updateOrder(resetQuantity = false) {
   const { price } = periods[index];
@@ -226,15 +481,15 @@ function updateOrder(resetQuantity = false) {
   const valid = hold || quantity.validity.valid;
   const count = hold || !valid ? 0 : quantity.valueAsNumber;
   quantity.setAttribute("aria-invalid", String(!valid));
-  get("quantity-error").textContent = valid ? "" : "1〜" + max + "株の整数を入力してください。";
-  get("limit").textContent = "最大 " + max + "株";
+  get("quantity-error").textContent = valid ? "" : "1〜" + max + gameUnit() + "の整数を入力してください。";
+  get("limit").textContent = "最大 " + max + gameUnit();
   get("submit").disabled = !valid;
   get("amount-label").textContent = { buy: "支払う金額", sell: "受け取る金額", hold: "取引金額" }[action];
   get("amount").textContent = valid ? yen(count * price) : "—";
 }
 
 const plot = { left: 34, right: 340, top: 10, bottom: 128 };
-const plotX = (index, count) => plot.left + index * (plot.right - plot.left) / (count - 1);
+const plotX = (index, count) => plot.left + index * (plot.right - plot.left) / Math.max(1, count - 1);
 
 function plotY(value, max) {
   return plot.bottom - value / max * (plot.bottom - plot.top);
@@ -245,31 +500,103 @@ function chartAxes(max) {
     const value = max * i / 4;
     const y = plotY(value, max);
     return '<line x1="' + plot.left + '" x2="' + plot.right + '" y1="' + y + '" y2="' + y + '"/>' +
-      '<text x="27" y="' + (y + 4) + '" text-anchor="end">' + value / 10000 + '</text>';
+      '<text x="27" y="' + (y + 4) + '" text-anchor="end">' + format.format(value / 10000) + '</text>';
   }).join("");
-  return grid + periods.map(({ year }, i) =>
-    '<text x="' + plotX(i, periods.length) + '" y="150" text-anchor="middle">' + year + '</text>'
+  const numberOfGaps = Math.min(4, periods.length - 1);
+  const ticks = Array.from({ length: numberOfGaps + 1 }, (_, i) =>
+    Math.round(i * (periods.length - 1) / Math.max(1, numberOfGaps))
+  );
+  return grid + ticks.map(i =>
+    '<text x="' + plotX(i, periods.length) + '" y="150" text-anchor="middle">' + periods[i].year + '</text>'
   ).join("");
 }
 
+function findEvents(firstMonth) {
+  const marked = new Map();
+  for (const [year, month, direction, title, reason, codes] of marketEvents) {
+    if (codes && !codes.includes(selectedCode)) continue;
+    const target = year * 12 + month - 1 - firstMonth;
+    if (target < 0 || target >= marketPrices.length) continue;
+    let strongest = null;
+    for (let i = Math.max(1, target - 1); i <= Math.min(target + 2, marketPrices.length - 1); i++) {
+      for (let j = Math.max(0, i - 3); j < i; j++) {
+        const change = (marketPrices[i] / marketPrices[j] - 1) * 100;
+        if (change * direction < 5 || strongest && Math.abs(change) <= Math.abs(strongest.change)) continue;
+        strongest = { at: i, from: j, change, title, reason };
+      }
+    }
+    // Never reveal a market event before the month when it happened.
+    if (strongest) {
+      strongest.reveal = Math.max(target, strongest.at);
+      const previous = marked.get(strongest.at);
+      if (!previous || Math.abs(strongest.change) > Math.abs(previous.change)) marked.set(strongest.at, strongest);
+    }
+  }
+  return Array.from(marked.values()).sort((a, b) => a.at - b.at);
+}
+function showEvent(event, button) {
+  if (activePin) activePin.setAttribute("aria-expanded", "false");
+  activePin = button;
+  button.setAttribute("aria-expanded", "true");
+  get("event-title").textContent = event.title;
+  get("event-reason").textContent = event.reason;
+  const monthText = offset => {
+    const date = periods[0].year * 12 + offset;
+    return Math.floor(date / 12) + "年" + (date % 12 + 1) + "月";
+  };
+  const movement = event.change >= 0 ? "上昇" : "下落";
+  get("event-move").textContent = monthText(event.from) + "〜" + monthText(event.at) +
+    "　" + Math.abs(event.change).toFixed(1) + "% " + movement;
+  get("event-note").hidden = false;
+  get("event-title").focus();
+}
 function drawMarketChart() {
-  const max = 80000;
-  const opening = marketPrices.slice(0, index * 12 + 1);
-  const points = opening.map((value, i) => [plotX(i, marketPrices.length), plotY(value, max)]);
+  const known = marketPrices.slice(0, index * 12 + 1);
+  const max = Math.ceil(Math.max(...known) / 10000) * 10000;
+  const points = known.map((value, i) => [plotX(i, marketPrices.length), plotY(value, max)]);
   const [x, y] = points.at(-1);
-  get("chart").innerHTML = chartAxes(max) +
+  const chart = get("chart");
+  chart.innerHTML = chartAxes(max) +
     '<polyline points="' + points.join(" ") + '" fill="none" stroke="#d9f5aa" stroke-width="2.5" stroke-linejoin="round"/>' +
     '<circle cx="' + x + '" cy="' + y + '" r="4" fill="#d9f5aa"/>';
-  get("chart").setAttribute("aria-label", "任天堂株の月初始値（万円）。2018年1月から" +
-    periods[index].year + "年1月まで。直近の始値は" + yen(opening.at(-1)));
+  chart.setAttribute("aria-label", instruments[selectedCode].name + "の価格推移。直近は" + yen(known.at(-1)));
+  const pins = get("event-pins");
+  pins.replaceChildren();
+  get("event-note").hidden = true;
+  activePin = null;
+  let previousX = -100;
+  let tier = 0;
+  for (const event of events) {
+    if (event.reveal >= known.length) continue;
+    const [px, py] = points[event.at];
+    tier = px - previousX < 38 ? (tier + 1) % 3 : 0;
+    previousX = px;
+    const markerY = Math.max(17, Math.min(124, py - 15 + tier * 29));
+    const pin = document.createElement("button");
+    pin.className = "event-pin";
+    pin.type = "button";
+    pin.textContent = "💬";
+    pin.style.left = px / 360 * 100 + "%";
+    pin.style.top = markerY / 158 * 100 + "%";
+    pin.setAttribute("aria-label", event.title + "の背景を読む");
+    pin.setAttribute("aria-controls", "event-note");
+    pin.setAttribute("aria-expanded", "false");
+    pin.addEventListener("click", () => showEvent(event, pin));
+    pins.append(pin);
+  }
 }
+get("dismiss-event").addEventListener("click", () => {
+  get("event-note").hidden = true;
+  activePin?.setAttribute("aria-expanded", "false");
+  activePin?.focus();
+});
 
 function drawAllocation(equity) {
   const total = cash + equity;
   const cashPercent = Math.round(cash / total * 100);
   const equityPercent = 100 - cashPercent;
   const ratio = get("ratio");
-  ratio.setAttribute("aria-label", "現金 " + cashPercent + "%、株式 " + equityPercent + "%");
+  ratio.setAttribute("aria-label", "現金 " + cashPercent + "%、" + get("equity-label").textContent + " " + equityPercent + "%");
   ratio.innerHTML = '<div class="cash-color" style="width:' + cash / total * 100 + '%"></div>' +
     '<div class="equity-color" style="width:' + equity / total * 100 + '%"></div>';
   get("cash-ratio").textContent = yen(cash) + "（" + cashPercent + "%）";
@@ -310,19 +637,19 @@ function render() {
   ).join("");
   drawMarketChart();
   get("price").textContent = yen(price);
-  get("market-date").textContent = year + "年1月の取引価格（実際の始値 " + yen(periods[index].opening) + "）";
+  get("market-date").textContent = year + "年1月のゲーム内価格（実データ " + yen(periods[index].opening) + "）";
   drawAllocation(equity);
   get("trade-title").textContent = year + "年1月の取引";
   get("submit").textContent = index === periods.length - 1 ? "確定して結果を見る →" : "確定して次の年へ →";
   get("assets").textContent = yen(cash + equity);
   get("cash").textContent = yen(cash);
-  get("shares").textContent = shares + "株";
+  get("shares").textContent = shares + gameUnit();
   get("equity").textContent = yen(equity);
   get("empty").hidden = trades.length > 0;
   get("history").hidden = trades.length === 0;
   get("history").tBodies[0].innerHTML = trades.map(trade =>
     '<tr><td>' + trade.year + '年1月</td><td>' + labels[trade.action] +
-    (trade.count ? ' ' + trade.count + '株' : '') + '</td><td>' + yen(trade.price) +
+    (trade.count ? ' ' + trade.count + gameUnit() : '') + '</td><td>' + yen(trade.price) +
     '</td><td>' + yen(trade.cash) + '</td></tr>'
   ).join("");
   get("trade").hidden = finished;
@@ -348,6 +675,43 @@ function start() {
   order.elements.action.value = "buy";
   render();
 }
+
+setup.addEventListener("submit", event => {
+  event.preventDefault();
+  const code = instrument.value;
+  const first = Number(startYear.value);
+  const last = Number(endYear.value);
+  if (!code || first < earliestYear(code) || last < first || last > 2026) return;
+  selectedCode = code;
+  const asset = instruments[code];
+  const source = marketData[code];
+  const offset = first * 12 - source.first;
+  marketPrices = source.values.slice(offset, offset + (last - first) * 12 + 1);
+  const base = marketPrices[0];
+  periods = Array.from({ length: last - first + 1 }, (_, i) => {
+    const opening = marketPrices[i * 12];
+    return { year: first + i, opening, price: Math.max(1, Math.round(opening / base * 4)) * 10000 };
+  });
+  events = findEvents(first * 12);
+  const fund = asset.type === "fund";
+  get("company").textContent = asset.name;
+  get("company").nextElementSibling.textContent = fund ? "投資信託" : "個別株";
+  get("trade-denomination").textContent = " / ゲーム内1" + gameUnit();
+  get("quantity-label").textContent = fund ? "口数" : "株数";
+  get("quantity-unit").textContent = gameUnit();
+  get("share-label").textContent = fund ? "保有口数" : "保有株数";
+  get("equity-label").textContent = fund ? "投資信託" : "株式";
+  get("chart-title").textContent = fund ? "実際の月末基準価額（万円・1万口あたり）" : "実際の月初始値（分割調整済み・万円）";
+  const link = document.createElement("a");
+  link.href = "https://finance.yahoo.co.jp/quote/" + code + "/history?from=19900101&to=20261201&timeFrame=m";
+  link.textContent = asset.detail + "の月次データ";
+  get("source-note").replaceChildren("出典 Yahoo!ファイナンス ", link);
+  get("game").hidden = false;
+  get("setup-submit").textContent = "この設定で新しく始める";
+  showAssetTrend(false);
+  start();
+  get("trade-title").focus();
+});
 
 order.addEventListener("change", event => {
   if (event.target.name === "action") updateOrder(true);
@@ -379,7 +743,6 @@ get("restart").addEventListener("click", () => {
   start();
   get("trade-title").focus();
 });
-start();
 </script>
 </body>
 </html>
