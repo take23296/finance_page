@@ -72,7 +72,15 @@ legend { padding: 0; margin-bottom: 6px; font-size: 13px; }
 #quantity[aria-invalid="true"] { border-color: #ad322a; }
 #quantity-error { display: block; color: #ad322a; }
 #submit:disabled { opacity: .55; cursor: default; }
-.receipt { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 7px; font-size: 13px; }
+.order-review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: start; gap: 10px; }
+.quantity-line { display: flex; align-items: center; gap: 5px; }
+#quantity { min-width: 0; }
+#quantity-unit { white-space: nowrap; }
+.receipt { display: grid; gap: 2px; padding: 8px; margin: 0; border: 1px solid var(--line); border-radius: 9px; background: #f2f6ee; font-size: 13px; }
+.receipt .row { flex-wrap: wrap; gap: 0 7px; }
+.receipt dd { margin: 0 0 0 auto; font-weight: 750; font-variant-numeric: tabular-nums; }
+.receipt .balance { border-top: 1px solid var(--line); padding-top: 4px; }
+.order-review:has(#quantity-group[hidden]) .receipt { grid-column: 1 / -1; }
 button { background: var(--green); color: #fff; border: 0; cursor: pointer; padding: 9px 14px; }
 button:hover { background: #22604e; }
 #submit { width: 100%; margin-top: 12px; }
@@ -99,12 +107,12 @@ select { width: 100%; min-height: 44px; font: inherit; color: var(--ink); backgr
 .trade-date { margin: 18px 0 6px; }
 .chart-frame { position: relative; }
 .chart-frame .graph { height: clamp(150px, 41vw, 200px); }
-#event-pins { display: grid; gap: 6px; margin: 8px 0 0; max-height: 150px; overflow: auto; }
-.event-pin { display: flex; align-items: center; gap: 8px; min-height: 44px; width: 100%; padding: 6px 9px; border: 1px solid #68877a; background: #254e42; color: #f0f6f1; text-align: left; font-size: 14px; }
-.event-pin:hover, .event-pin[aria-expanded="true"] { background: #335f51; }
-.event-date { color: #c4dbcd; white-space: nowrap; font-size: 12px; }
-.event-note { position: relative; margin-top: 13px; padding: 12px; border-radius: 13px; background: #fff4d5; color: #263830; }
-.event-note::before { content: ""; width: 14px; height: 14px; background: inherit; position: absolute; transform: rotate(45deg); top: -6px; left: 18px; }
+#chart-title { scroll-margin-top: 54px; }
+#event-pins { position: relative; }
+.event-pin { position: absolute; display: grid; place-items: center; transform: translateX(-50%); min-height: 0; width: 36px; height: 36px; padding: 0; border: 1px solid #cfdbc1; border-radius: 50%; background: rgba(230, 244, 208, .20); color: #fff; font-size: 17px; }
+.event-pin:hover, .event-pin[aria-expanded="true"] { background: rgba(230, 244, 208, .44); }
+.event-note { position: relative; margin-top: 13px; padding: 12px; border-radius: 13px; background: rgba(255, 244, 213, .87); color: #172e29; }
+.event-note::before { content: ""; position: absolute; top: -9px; left: clamp(9px, var(--event-position, 20%), calc(100% - 9px)); transform: translateX(-50%); border-right: 9px solid transparent; border-left: 9px solid transparent; border-bottom: 9px solid rgba(255, 244, 213, .87); }
 .event-note p { margin: 4px 0; }
 .market .event-note small { display: block; color: #52655d; }
 .market .chart-zero { stroke-opacity: .78; stroke-width: 1.25; stroke-dasharray: 4 3; }
@@ -150,13 +158,13 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 26px; }
       <p class="price"><span id="price"></span><small id="trade-denomination"></small></p>
       <small id="market-date"></small>
       <figure class="chart">
-        <figcaption id="chart-title"></figcaption>
+        <figcaption id="chart-title" tabindex="-1"></figcaption>
         <p id="market-return"></p>
         <div class="chart-frame">
           <svg class="graph" id="chart" viewBox="0 0 360 158" preserveAspectRatio="none" role="img"></svg>
         </div>
-        <small id="event-help"></small>
         <div id="event-pins" aria-label="相場イベント"></div>
+        <small id="event-help"></small>
         <div id="event-note" class="event-note" hidden>
           <strong id="event-title" tabindex="-1"></strong>
           <p id="event-reason"></p>
@@ -177,13 +185,19 @@ footer { color: var(--muted); font-size: 12px; padding: 0 0 26px; }
             <label><input type="radio" name="action" value="hold"><span>見送る</span></label>
           </div>
         </fieldset>
-        <div id="quantity-group">
-          <label for="quantity">取引する<span id="quantity-label">株数</span></label>
-          <div><input id="quantity" type="number" inputmode="numeric" min="1" step="1" required aria-describedby="limit quantity-error"> <span id="quantity-unit">株</span></div>
-          <small id="limit"></small>
-          <small id="quantity-error" aria-live="polite"></small>
+        <div class="order-review">
+          <div id="quantity-group">
+            <label for="quantity">取引する<span id="quantity-label">株数</span></label>
+            <div class="quantity-line"><input id="quantity" type="number" inputmode="numeric" min="1" step="1" required aria-describedby="limit quantity-error"> <span id="quantity-unit">株</span></div>
+            <small id="limit"></small>
+            <small id="quantity-error" aria-live="polite"></small>
+          </div>
+          <dl class="receipt" aria-label="取引前後の手元資金" aria-live="polite" aria-atomic="true">
+            <div class="row"><dt>手元資金</dt><dd id="available-cash"></dd></div>
+            <div class="row"><dt id="amount-label"></dt><dd id="amount"></dd></div>
+            <div class="row balance"><dt id="balance-label"></dt><dd id="cash-after"></dd></div>
+          </dl>
         </div>
-        <div class="receipt row"><span id="amount-label"></span><strong id="amount"></strong></div>
         <button id="submit" type="submit"></button>
       </form>
     </section>
@@ -490,8 +504,12 @@ function updateOrder(resetQuantity = false) {
   get("quantity-error").textContent = valid ? "" : "1〜" + max + gameUnit() + "の整数を入力してください。";
   get("limit").textContent = "最大 " + max + gameUnit();
   get("submit").disabled = !valid;
-  get("amount-label").textContent = { buy: "支払う金額", sell: "受け取る金額", hold: "取引金額" }[action];
-  get("amount").textContent = valid ? yen(count * price) : "—";
+  const amount = count * price;
+  get("available-cash").textContent = yen(cash);
+  get("amount-label").textContent = { buy: "購入額", sell: "売却額", hold: "取引額" }[action];
+  get("amount").textContent = valid ? yen(amount) : "—";
+  get("balance-label").textContent = { buy: "購入後の残金", sell: "売却後の残金", hold: "見送り後の残金" }[action];
+  get("cash-after").textContent = valid ? yen(cash + (action === "buy" ? -amount : amount)) : "—";
 }
 
 const plot = { left: 55, right: 336, top: 10, bottom: 128 };
@@ -572,6 +590,7 @@ function showEvent(event, button) {
   const movement = event.change >= 0 ? "上昇" : "下落";
   get("event-move").textContent = monthText(event.from) + "〜" + monthText(event.at) +
     "　" + Math.abs(event.change).toFixed(1) + "% " + movement;
+  get("event-note").style.setProperty("--event-position", button.style.left);
   get("event-note").hidden = false;
   get("event-title").focus();
 }
@@ -611,20 +630,27 @@ function drawMarketChart() {
   const visibleEvents = events.filter(event => event.reveal < known.length);
   get("event-help").textContent = visibleEvents.length ?
     "💬 相場イベントを選ぶと、値動きの背景を読めます。" : "この期間に表示できる相場イベントはありません。";
+  const occupied = [];
   for (const event of visibleEvents) {
+    const position = points[event.at][0] / 360 * 100;
+    // Reserve room for each button at the narrowest supported chart width.
+    const freeRow = occupied.findIndex(previous => position - previous >= 17);
+    const row = freeRow === -1 ? occupied.length : freeRow;
+    occupied[row] = position;
     const pin = document.createElement("button");
     pin.className = "event-pin";
     pin.type = "button";
-    const date = document.createElement("span");
-    date.className = "event-date";
-    date.textContent = monthText(event.at);
-    pin.append(date, "💬 " + event.title);
+    pin.textContent = "💬";
+    pin.title = monthText(event.at) + " " + event.title;
+    pin.style.left = position + "%";
+    pin.style.top = row * 40 + "px";
     pin.setAttribute("aria-label", event.title + "の背景を読む");
     pin.setAttribute("aria-controls", "event-note");
     pin.setAttribute("aria-expanded", "false");
     pin.addEventListener("click", () => showEvent(event, pin));
     pins.append(pin);
   }
+  pins.style.height = occupied.length * 40 + "px";
 }
 
 get("dismiss-event").addEventListener("click", () => {
@@ -778,7 +804,13 @@ order.addEventListener("submit", event => {
     order.elements.action.value = "hold";
   }
   render();
-  get(finished ? "result-title" : "trade-title").focus();
+  if (finished) {
+    get("result-title").focus();
+  } else {
+    const chartTitle = get("chart-title");
+    chartTitle.focus({ preventScroll: true });
+    requestAnimationFrame(() => chartTitle.scrollIntoView({ block: "start", behavior: "instant" }));
+  }
 });
 get("ratio-tab").addEventListener("click", () => showAssetTrend(false));
 get("trend-tab").addEventListener("click", () => showAssetTrend(true));
